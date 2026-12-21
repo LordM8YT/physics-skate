@@ -272,7 +272,7 @@ export class Board {
     const onGrind = probe && (probe.front || probe.rear || probe.deck);
     if (ridden && onGrind) {
       const type = this.grindType(probe);
-      if (!this.grind) { this.grind = { type, time: 0, lost: 0, per: {} }; this.manual = 0; }
+      if (!this.grind) { this.grind = { type, time: 0, lost: 0, per: {}, kind: probe.seg.kind }; this.manual = 0; }
       this.grind.time += dt; this.grind.lost = 0;
       if (vHoriz < 0.15 && this.grind.time > 0.3) this.grind.lost = G.endTime + 1; // står fast = ikke en grind
       // Navnet = typen du har grindet lengst (ikke den siste – i enden går ofte én truck av først)

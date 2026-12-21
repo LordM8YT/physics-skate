@@ -9,6 +9,8 @@ import { Rider } from './rider.js';
 import { createTouchControls, TOUCH } from './touch.js';
 import { createFlick, FLICK } from './flick.js';
 import { createGamepad } from './gamepad.js';
+import { Sound } from './sound.js';
+import { Smoother } from './smooth.js';
 import { CameraRig } from './camera.js';
 import { Debug } from './debug.js';
 import { UI } from './ui.js';
@@ -83,6 +85,8 @@ park.kitLoaded = import('three/examples/jsm/loaders/GLTFLoader.js')
 const board = new Board(scene, world, park.grindables);
 const rider = new Rider(scene, world, board);
 const debug = new Debug(scene, world, board, rider);
+const sound = new Sound(board, rider);
+const smoother = new Smoother([board.root, ...Object.values(rider.figure.meshes)], () => { board.syncVisuals(); rider.syncVisuals(); });
 const rig = new CameraRig(camera, world, renderer.domElement);
 
 // --- Input: tastatur + mus-flikk + touch + håndkontroll slås sammen ---
@@ -101,6 +105,7 @@ function applySettings() {
   MANUAL.assistK = BASE.manualAssist * SETTINGS.assist;
   GRIND.assistK = BASE.grindAssist * SETTINGS.assist;
   debug.enabled = SETTINGS.debug;
+  sound.volume = SETTINGS.volume;
   applyQuality();
 }
 
@@ -186,6 +191,7 @@ function stepPhysics(input = readInput()) {
   rider.update(STEP, input);
   board.update(STEP, input);
   world.step();
+  sound.step(STEP, input);
 }
 
 let acc = 0, last = performance.now(), fps = 60, physMs = 0;
@@ -199,11 +205,15 @@ function frame(now) {
     acc += dt;
     let n = 0;
     const t0 = performance.now();
-    while (acc >= STEP && n < PHYSICS.maxStepsPerFrame) { stepPhysics(); acc -= STEP; n++; }
+    while (acc >= STEP && n < PHYSICS.maxStepsPerFrame) {
+      if (acc < 2 * STEP || n === PHYSICS.maxStepsPerFrame - 1) smoother.remember();   // tilstanden før siste steg
+      stepPhysics(); acc -= STEP; n++;
+    }
     physMs += (performance.now() - t0 - physMs) * 0.1;
     if (n === PHYSICS.maxStepsPerFrame) acc = 0;
   } else { acc = 0; flick.take(); }
-  render(dt);
+  sound.frame(!!ui.open);
+  render(dt, ui.open ? 1 : acc / STEP);
   requestAnimationFrame(frame);
 }
 // Når en meny er åpen flyttes bildet så rytteren står i den ledige delen av skjermen
@@ -216,13 +226,12 @@ function menuView(dt) {
   if (shift.x + shift.y > 0.002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * shift.x / 2, innerHeight * shift.y / 2, innerWidth, innerHeight);
   else if (camera.view?.enabled) camera.clearViewOffset();
 }
-function render(dt = 1 / 60) {
+function render(dt = 1 / 60, alpha = 1) {
   menuView(dt);
-  board.syncVisuals();
-  rider.syncVisuals();
-  rig.update(dt, board.body, pad);
+  smoother.apply(alpha);
+  rig.update(dt, board.body, pad, board.root.position);
   // Skyggene følger brettet (mindre skyggekart = skarpere skygger der du er)
-  const t = board.body.translation();
+  const t = board.root.position;
   sun.target.position.set(t.x, 0, t.z);
   sun.position.set(t.x - 26, 22, t.z - 14);
   debug.update();
@@ -240,7 +249,7 @@ applySettings();
 
 // Testkrok: lar automatiske tester steppe simuleringen deterministisk
 window.__game = {
-  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park,
+  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park, sound, smoother, frame,
   spot(name, y = 0.2) { const s = park.spots[name]; return { x: s.x, y, z: s.z }; },
   step(n, input) {
     for (let i = 0; i < n; i++) stepPhysics({ throttle: 0, steer: 0, ollie: false, ...(input ?? readInput()) });

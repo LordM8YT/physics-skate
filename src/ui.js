@@ -132,6 +132,9 @@ const GROUPS = [
     ['fov', 'Synsvinkel', 'range', 50, 80, 1, (v) => `${v}°`],
     ['camAutoCenter', 'Følg bak rytteren', 'check'],
   ]],
+  ['Lyd', [
+    ['volume', 'Volum', 'range', 0, 1, 0.05, pct],
+  ]],
   ['Skjerm', [
     ['quality', 'Grafikk', 'select', [['auto', 'Auto'], ['low', 'Lav'], ['medium', 'Middels'], ['high', 'Høy']]],
     ['showFps', 'Vis bilder per sekund', 'check'],

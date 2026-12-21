@@ -11,6 +11,7 @@ export const DEFAULTS = {
   quality: 'auto',         // auto | low | medium | high
   assist: 1.0,             // 0–2     balansehjelp i manual/grind (0 = rå fysikk)
   padDeadzone: 0.15,       // håndkontroll
+  volume: 0.7,             // 0–1
   debug: false,
   showFps: false,
 };

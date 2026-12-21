@@ -64,7 +64,8 @@ export class CameraRig {
 
   snap() { this.pos.set(1e9, 0, 0); }
 
-  update(dt, boardBody, pad) {
+  // at: brettets glattede posisjon (mellom to fysikksteg), slik at kameraet og brettet beveger seg likt
+  update(dt, boardBody, pad, at) {
     if (pad?.camYaw) this.rotate(pad.camYaw * 2.2 * dt, 0);
     if (pad?.camZoom) this.zoomBy(Math.exp(pad.camZoom * 1.2 * dt));
     this.idle += dt;
@@ -74,7 +75,7 @@ export class CameraRig {
       this.yawOff += (0.35 - this.yawOff) * k;
       this.pitchOff += (0 - this.pitchOff) * k;
     }
-    const t = boardBody.translation(), v = boardBody.linvel(), r = boardBody.rotation();
+    const t = at ?? boardBody.translation(), v = boardBody.linvel(), r = boardBody.rotation();
     const bfwd = new THREE.Vector3(1, 0, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     bfwd.y = 0;
     // Retning: fartsretningen når du ruller, ellers brettets retning

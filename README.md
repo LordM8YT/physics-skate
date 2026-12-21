@@ -153,6 +153,10 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - Grindbar coping, flere grinds (crooked, smith, feeble) fra kontaktgeometri.
 - Replay/opptak for deling, poengsystem og utfordringer.
 
+## Lyd
+
+All lyd lages av fysikken i `src/sound.js`, uten lydfiler: rulling følger farten, smell følger hvor brått brettet endrer fart, og hjulene klikker når akslene krysser skjøtene i betongen. Volumet justeres i innstillingene.
+
 ## 3D-modeller
 
 **Skate-elementene** (quarter pipes, ledger, bokser, trapp, rails, banker, kicker, pyramide) er ekte 3D-modeller laget i **Blender** av `tools/blender/build_kit.py`. Skriptet leser de nøyaktige målene fra spillet (`tools/blender/layout.json`), og modellene får avrundede kanter, stålkant (coping), vinkeljern, stolper med fotplater, stålplater der rampene møter bakken og bakt skygge (ambient occlusion). Kollisjonen bygges fortsatt fra koden, så fysikken er nøyaktig lik. Modellen erstatter bare utseendet (`applyKit` i `src/park.js`).
