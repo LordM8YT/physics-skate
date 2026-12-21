@@ -1,67 +1,68 @@
-// Lyd laget av fysikken. Ingen lydfiler: hver lyd er støy og toner formet av det som skjer i simuleringen.
+// Ekte skateopptak (src/assets/sfx, CC0) styrt av fysikken: simuleringen bestemmer når, hvor høyt og hvor raskt.
 //  rulling  <- fart og antall hjul i bakken       skjøter <- akslene krysser fugene i betongen (hver 5. m)
 //  støt     <- hvor brått brettets fart endres    pop     <- halen slår i bakken når rytteren hopper
 //  grind    <- fart langs rail/ledge              dytt/brems <- skoen mot betongen
 import * as THREE from 'three';
 import { BOARD } from './config.js';
+import { bytes } from './bytes.js';
 
+const FILES = import.meta.glob('./assets/sfx/*.mp3', { query: '?url', import: 'default', eager: true });
+const LOOPS = ['roll', 'grind_rail', 'grind_ledge', 'shoe'];
 const SLAB = 5;              // m mellom sagkuttene (samme som bakken i park.js)
 const _q = new THREE.Quaternion(), _a = new THREE.Vector3();
+const vary = (s) => 1 + (Math.random() - 0.5) * 2 * s;
 
-// Lydene spilles i en vilkårlig (Offline)AudioContext, så testene kan regne dem ut uten høyttaler
+// Gjør et opptak sømløst: slutten tones over i starten (og stillheten mp3 legger på endene kuttes)
+function seamless(ctx, buf) {
+  const x = buf.getChannelData(0), sr = buf.sampleRate, cut = Math.round(sr * 0.06), f = Math.round(sr * 0.25);
+  const n = x.length - 2 * cut - f, out = ctx.createBuffer(1, n, sr), y = out.getChannelData(0);
+  for (let i = 0; i < n; i++) y[i] = x[cut + i];
+  for (let i = 0; i < f; i++) { const t = i / f; y[i] = x[cut + i] * Math.sqrt(t) + x[cut + n + i] * Math.sqrt(1 - t); }
+  return out;
+}
+
+// Spilles i en vilkårlig (Offline)AudioContext, så testene kan regne ut lydene uten høyttaler
 export class Voices {
-  constructor(ctx) {
-    this.ctx = ctx;
+  static async create(ctx) {
+    const b = {};
+    await Promise.all(Object.entries(FILES).map(async ([path, url]) => {
+      const name = path.match(/([^/]+)\.mp3$/)[1];
+      const buf = await ctx.decodeAudioData(await bytes(url));
+      b[name] = LOOPS.includes(name) ? seamless(ctx, buf) : buf;
+    }));
+    return new Voices(ctx, b);
+  }
+  constructor(ctx, buffers) {
+    this.ctx = ctx; this.buffers = buffers;
     this.master = new GainNode(ctx, { gain: 0 });
-    const comp = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6, attack: 0.002, release: 0.12 });
+    const comp = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 5, attack: 0.003, release: 0.14 });
     this.master.connect(comp).connect(ctx.destination);
-    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    let seed = 7;
-    for (let i = 0; i < len; i++) { seed = (seed * 48271) % 2147483647; d[i] = (seed / 2147483647) * 2 - 1; }
-    this.noise = buf;
-    this.roll = this.loop([['lowpass', 900, 0.4], ['highpass', 90, 0.4]]);
-    this.hiss = this.loop([['bandpass', 3200, 0.7]]);
-    this.metal = this.loop([['bandpass', 2300, 5]]);
-    this.stone = this.loop([['bandpass', 750, 1.2]]);
-    this.shoe = this.loop([['bandpass', 1500, 0.8]]);
+    for (const n of LOOPS) this[n] = this.loop(n);
   }
-  // Kontinuerlig støy gjennom filtre, med volum som styres hvert bilde
-  loop(filters) {
-    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.noise, loop: true });
-    const gain = new GainNode(this.ctx, { gain: 0 });
-    let n = src;
-    const f = filters.map(([type, frequency, Q]) => { const b = new BiquadFilterNode(this.ctx, { type, frequency, Q }); n.connect(b); n = b; return b; });
-    n.connect(gain).connect(this.master);
-    src.start();
-    return { gain: gain.gain, freq: f[0].frequency, rate: src.playbackRate };
+  loop(name) {
+    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.buffers[name], loop: true });
+    const f = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: 9000 }), g = new GainNode(this.ctx, { gain: 0 });
+    src.connect(f).connect(g).connect(this.master); src.start();
+    return { gain: g.gain, rate: src.playbackRate, tone: f.frequency };
   }
-  set(voice, gain, freq) {
+  set(v, gain, rate = 1, tone = 9000) {
     const t = this.ctx.currentTime;
-    voice.gain.setTargetAtTime(gain, t, 0.03);
-    if (freq) voice.freq.setTargetAtTime(freq, t, 0.05);
+    v.gain.setTargetAtTime(gain, t, 0.03); v.rate.setTargetAtTime(rate, t, 0.08); v.tone.setTargetAtTime(tone, t, 0.08);
   }
-  // Kort støystøt
-  burst(gain, freq, Q, dur, type = 'bandpass', when = this.ctx.currentTime) {
-    const src = new AudioBufferSourceNode(this.ctx, { buffer: this.noise });
-    const f = new BiquadFilterNode(this.ctx, { type, frequency: freq, Q });
-    const g = new GainNode(this.ctx, { gain: 0 });
-    g.gain.setValueAtTime(gain, when); g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+  hit(name, gain, rate = 1, { tone = 16000, from = 0, dur = 0 } = {}) {
+    const t = this.ctx.currentTime, src = new AudioBufferSourceNode(this.ctx, { buffer: this.buffers[name], playbackRate: rate });
+    const f = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: tone }), g = new GainNode(this.ctx, { gain });
+    if (dur) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.25); g.gain.linearRampToValueAtTime(0, t + dur); }
     src.connect(f).connect(g).connect(this.master);
-    src.start(when, Math.random() * 1.5, dur + 0.02);
+    src.start(t, from); if (dur) src.stop(t + dur);
   }
-  // Kort tone som faller i høyde: treverk eller kropp som slår i noe
-  knock(gain, f0, f1, dur, type = 'triangle', when = this.ctx.currentTime) {
-    const o = new OscillatorNode(this.ctx, { type, frequency: f0 }), g = new GainNode(this.ctx, { gain: 0 });
-    o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(f1, when + dur);
-    g.gain.setValueAtTime(gain, when); g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
-    o.connect(g).connect(this.master); o.start(when); o.stop(when + dur + 0.02);
-  }
-  pop(k) { this.burst(1.8 * k, 2100, 0.8, 0.05); this.knock(1.3 * k, 620, 240, 0.07); }
-  impact(k) { this.knock(1.5 * k, 300, 95, 0.12); this.burst(1.5 * k, 1300, 0.6, 0.07); this.burst(0.5 * k, 4200, 3, 0.09); }
-  seam(k) { this.burst(1.5 * k, 1000, 1.2, 0.025); this.knock(0.5 * k, 260, 150, 0.03); }
-  clank(k) { for (const [f, g] of [[1870, 0.35], [2960, 0.22], [4410, 0.12]]) this.knock(g * k, f, f * 0.995, 0.22, 'sine'); this.burst(1.2 * k, 2600, 1, 0.04); }
-  thud(k) { this.knock(1.5 * k, 130, 48, 0.2, 'sine'); this.burst(1.2 * k, 420, 0.7, 0.13, 'lowpass'); }
-  scuff(k) { this.burst(0.9 * k, 1700, 0.7, 0.2); }
+  pop(k) { this.hit('pop', 0.9 * k, vary(0.07)); }
+  // Myke støt er dempede; harde har hele klangen og brettet som smeller
+  impact(k) { this.hit(Math.random() < 0.5 ? 'land1' : 'land2', 0.9 * k, vary(0.07), { tone: 2500 + 12000 * k }); if (k > 0.55) this.hit('clack', 0.55 * k, vary(0.06)); }
+  seam(k) { this.hit('clack', 0.2 * k, 1.5 * vary(0.08), { tone: 1500 + 1500 * k }); }
+  clank(k) { this.hit('clank' + (1 + Math.floor(Math.random() * 3)), 0.8 * k, vary(0.05)); }
+  thud(k) { this.hit('body', 0.95 * k, vary(0.08)); }
+  scuff(k) { this.hit('shoe', 0.5 * k, 1.35 * vary(0.1), { from: Math.random() * 2, dur: 0.24, tone: 5200 }); }
 }
 
 export class Sound {
@@ -77,14 +78,17 @@ export class Sound {
     // Nettlesere slipper først til lyd etter et trykk
     for (const ev of ['pointerup', 'keydown', 'touchend']) addEventListener(ev, () => this.unlock());
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.voices?.ctx.suspend(); else this.unlock();
+      if (document.hidden) this.ctx?.suspend(); else if (this.ctx) this.unlock();
     });
   }
   unlock() {
     if (this.volume <= 0) return;
     try {
-      this.voices ??= new Voices(new AudioContext({ latencyHint: 'interactive' }));
-      if (this.voices.ctx.state !== 'running') this.voices.ctx.resume().catch(() => {});
+      if (!this.ctx) {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        Voices.create(this.ctx).then((v) => { this.voices = v; }).catch((e) => console.warn('lyd ikke lastet:', e));
+      }
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     } catch { /* ingen lyd tilgjengelig */ }
   }
   play(name, k) {
@@ -135,12 +139,10 @@ export class Sound {
     if (!V) return;
     const { board } = this, v = board.speed(), n = board.wheelsInContact(), g = board.grind;
     V.master.gain.setTargetAtTime(paused ? 0 : this.volume, V.ctx.currentTime, 0.06);
-    const roll = g ? 0 : Math.min(1, v / 7) * (n / 4);
-    V.set(V.roll, roll * 0.5, 350 + v * 170);
-    V.set(V.hiss, roll * roll * 0.1);
-    const rail = g?.kind === 'rail';
-    V.set(V.metal, rail ? 0.25 + Math.min(1, v / 6) * 0.6 : 0, 1700 + v * 160);
-    V.set(V.stone, g ? (rail ? 0.08 : 0.2 + Math.min(1, v / 6) * 0.35) : 0);
-    V.set(V.shoe, this.braking && v > 0.4 ? 0.1 + Math.min(1, v / 6) * 0.25 : 0);
+    const roll = g ? 0 : Math.min(1, v / 7) * (n / 4), rail = g?.kind === 'rail';
+    V.set(V.roll, Math.sqrt(roll) * roll * 0.9 + roll * 0.25, 0.72 + v * 0.065, 1800 + v * 1100);
+    V.set(V.grind_rail, rail ? 0.35 + Math.min(1, v / 6) * 0.6 : 0, 0.8 + v * 0.05);
+    V.set(V.grind_ledge, g && !rail ? 0.4 + Math.min(1, v / 6) * 0.7 : 0, 0.8 + v * 0.05);
+    V.set(V.shoe, this.braking && v > 0.4 ? 0.12 + Math.min(1, v / 6) * 0.3 : 0, 1.15, 4500);
   }
 }

@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as CONFIG from './config.js';
-import { buildPark, applyKit } from './park.js';
+import { buildPark, applyKit, applyProps } from './park.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import kitUrl from './assets/park-kit.glb?url';
+import propsUrl from './assets/props.glb?url';
 import { Board } from './board.js';
 import { Rider } from './rider.js';
 import { createTouchControls, TOUCH } from './touch.js';
 import { createFlick, FLICK } from './flick.js';
 import { createGamepad } from './gamepad.js';
+import { bytes } from './bytes.js';
 import { Sound } from './sound.js';
 import { Smoother } from './smooth.js';
 import { CameraRig } from './camera.js';
@@ -57,7 +59,6 @@ function applyQuality() {
   const pr = { low: 1, medium: Math.min(devicePixelRatio, 1.5), high: Math.min(devicePixelRatio, 2) }[q];
   renderer.setPixelRatio(pr);
   renderer.shadowMap.enabled = q !== 'low';
-  renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   sun.castShadow = q !== 'low';
   const size = q === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -74,8 +75,17 @@ const park = buildPark(scene, world);
 // Ekte 3D-modeller (Blender) lastes i bakgrunnen og erstatter de kodegenererte formene.
 // Spillet kan startes før de er lastet; kollisjonen er den samme uansett.
 park.kitLoaded = import('three/examples/jsm/loaders/GLTFLoader.js')
-  .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(kitUrl))
-  .then((gltf) => { park.kitCount = applyKit(scene, park, gltf); })
+  .then(({ GLTFLoader }) => {
+    const l = new GLTFLoader();
+    // Teksturer via <img> i stedet for fetch(blob:), som noen nettsider blokkerer
+    l.register((parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img_textures' }; });
+    // Hver for seg: feiler den ene, vises den andre likevel
+    const load = (url, use) => bytes(url).then((b) => l.parseAsync(b, '')).then(use).catch((e) => console.warn('modeller ikke lastet:', e));
+    return Promise.all([
+      load(kitUrl, (g) => { park.kitCount = applyKit(scene, park, g); }),
+      load(propsUrl, (g) => { park.propCount = applyProps(scene, park, g); }),
+    ]);
+  })
   .finally(() => scene.traverse((o) => {
     // Bare metall får refleksjoner (ellers ser coping/rails svarte ut uten å vaske ut betongen)
     const m = o.material;

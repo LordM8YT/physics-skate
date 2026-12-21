@@ -74,7 +74,7 @@ function worldUV(geo, matrix, ao = true) {
 
 export function buildPark(scene, world) {
   const M = makeMaterials();
-  const park = { colliders: [], grindables: [], kit: [] };
+  const park = { colliders: [], grindables: [], kit: [], props: [] };
   // Elementer som også finnes som ekte 3D-modeller (tools/blender). Kollisjonen bygges alltid her fra koden;
   // modellen erstatter bare utseendet når den er lastet (applyKit).
   const kit = (type, params, meshes) => { park.kit.push({ id: `${type}_${park.kit.length}`, type, params, meshes: meshes.filter(Boolean) }); };
@@ -476,6 +476,7 @@ export function buildPark(scene, world) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 6.6), new THREE.MeshStandardMaterial({ color: 0x3b3a36, roughness: 0.8 }));
     roof.position.set(0, H0 + 2.85, 0); roof.rotation.z = 0.08; g.add(roof);
     g.position.set(31.6, 0, 5.5); g.traverse((o) => { o.castShadow = true; }); scene.add(g);
+    park.props.push({ name: 'pavilion', x: 31.4, y: H0, z: 5.5, ry: 0, stand: g });
     const railM = (x0, x1, z, y) => {
       const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, x1 - x0, 8), M.rail); r.rotation.z = Math.PI / 2; r.position.set((x0 + x1) / 2, y + 1, z); scene.add(r);
       for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 4) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), M.rail); p.position.set(x, y + 0.5, z); scene.add(p); }
@@ -501,27 +502,42 @@ export function buildPark(scene, world) {
     }
   }
 
-  // --- Benker (kolliderer) ---
-  for (const [x, z, ry] of [[-4, 31, 0], [22, -31, 0], [31, -20, Math.PI / 2]]) {
+  // --- Møbler: enkle bokser som kolliderer, vist som ekte modeller når props.glb er lastet (applyProps) ---
+  // size = hele modellen (x, y, z). Kollisjonen er delt i flere bokser der formen krever det.
+  const furniture = {
+    bench: [[1.52, 0.46, 0.5, 0, 0, 0.02], [1.4, 0.4, 0.08, 0, 0.46, -0.25]],
+    picnic_table: [[0.78, 0.75, 1.84, 0, 0, 0], [1.4, 0.45, 1.84, 0, 0, 0]],
+    trash_bin: [[0.5, 0.6, 0.5, 0, 0, 0]],
+    planter: [[0.74, 0.46, 0.74, 0, 0, 0]],
+    bike_rack: [[0.3, 0.8, 1.4, 0, 0, 0]],
+  };
+  const put = (name, x, z, ry = 0) => {
     const g = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.45), M.wood);
-    seat.position.y = 0.45; seat.castShadow = true; g.add(seat);
-    for (const dx of [-0.75, 0.75]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.4), M.darkMetal); leg.position.set(dx, 0.225, 0); leg.castShadow = true; g.add(leg); }
-    g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    g.position.set(x, 0, z); g.rotation.y = ry; g.updateMatrixWorld();
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
-    park.colliders.push(world.createCollider(RAPIER.ColliderDesc.cuboid(0.9, 0.24, 0.22).setTranslation(x, 0.24, z).setRotation(q).setFriction(0.6)));
-  }
+    for (const [sx, sy, sz, ox, oy, oz] of furniture[name]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), name === 'bench' || name === 'picnic_table' ? M.wood : M.darkMetal);
+      m.position.set(ox, oy + sy / 2, oz); m.castShadow = true; g.add(m);
+      const c = m.position.clone().applyMatrix4(g.matrixWorld);
+      park.colliders.push(world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(c.x, c.y, c.z).setRotation(q).setFriction(0.6)));
+    }
+    scene.add(g);
+    park.props.push({ name, x, y: 0, z, ry, stand: g });
+  };
+  // Tre sitteplasser langs kanten av parken, ryggen mot muren
+  put('bench', -4, 32.4, Math.PI); put('trash_bin', -5.5, 32.5); put('planter', -2.4, 32.5); put('picnic_table', 3.5, 31.8, Math.PI / 2);
+  put('bench', 22, -32.4); put('trash_bin', 23.5, -32.5); put('planter', 20.4, -32.5);
+  put('bench', 32.4, -20, -Math.PI / 2); put('trash_bin', 32.5, -18.5); put('planter', 32.5, -21.6); put('picnic_table', 31.8, -26); put('bike_rack', 32, -14, Math.PI / 2);
 
-  // --- Flomlys (master med to lamper; bare visuelt) ---
+  // --- Flomlys (bare visuelt) ---
   for (const [x, z] of [[-33.5, -33.5], [33.5, -33.5], [-33.5, 33.5], [33.5, 33.5], [0, 34.2], [0, -34.2]]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 9, 8), M.darkMetal);
     pole.position.set(x, 4.5, z); pole.castShadow = true; scene.add(pole);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.1), M.darkMetal); bar.position.set(x, 9, z); bar.lookAt(0, 9, 0); scene.add(bar);
-    for (const o of [-0.45, 0.45]) {
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.2), M.lamp);
-      head.position.set(x, 9.1, z); head.lookAt(0, 0, 0); head.translateX(o); scene.add(head);
-    }
+    park.props.push({ name: 'floodlight', slim: 0.62, x, y: 0, z, ry: Math.atan2(-x, -z), stand: pole });
   }
+  // Busker i plantekassene og utenfor gjerdet
+  for (const [cx, cz] of [[-8, -16], [23.5, 16]]) for (const [dx, dz, k] of [[-0.9, -0.85, 0.6], [0.95, -0.7, 0.45], [0.8, 0.95, 0.65], [-0.85, 0.9, 0.42]])
+    park.props.push({ name: 'bush', x: cx + dx, y: 0.4, z: cz + dz, ry: dx * 9, scale: k });
 
   // --- Løvtrær (instanser) ---
   const trees = [...park.innerTrees];
@@ -549,6 +565,12 @@ export function buildPark(scene, world) {
   });
   trunks.castShadow = leaves.castShadow = true;
   scene.add(trunks, leaves);
+  trees.forEach(([x, z, s], i) => {
+    const inner = i < park.innerTrees.length;
+    const name = inner || i % 3 ? 'oak_tree' : 'maple_tree';
+    park.props.push({ name: inner ? name : name + '_far', x, y: inner ? 0.44 : -0.02, z, ry: i * 2.4, scale: s * (inner ? 0.62 : 0.72), stand: i ? null : [trunks, leaves] });
+    if (!inner && i % 2) park.props.push({ name: 'bush', x: x + 2.2, y: -0.05, z: z + 1.4, ry: i, scale: 0.8 + (i % 5) * 0.14 });
+  });
 
   // --- Skyline (fasader med vinduer) og fjell i det fjerne ---
   const bGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -611,6 +633,36 @@ export function applyKit(scene, park, gltf) {
     });
     scene.add(node);
     used++;
+  }
+  return used;
+}
+
+// Trær, møbler og lys fra props.glb (tools/blender/pack_props.py). Like modeller tegnes samlet (instanser),
+// så hele parken koster ett tegnekall per modelltype. Boksene de erstatter, skjules.
+export function applyProps(scene, park, gltf) {
+  const byName = {};
+  gltf.scene.traverse((o) => { if (o.isMesh) byName[o.name] = o; });
+  const groups = Map.groupBy ? Map.groupBy(park.props, (p) => p.name) : park.props.reduce((m, p) => m.set(p.name, [...(m.get(p.name) ?? []), p]), new Map());
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  let used = 0;
+  for (const [name, list] of groups) {
+    const src = byName[name];
+    if (!src) { console.warn('mangler modell:', name); continue; }
+    const im = new THREE.InstancedMesh(src.geometry, src.material, list.length);
+    const green = /tree|bush/.test(name);
+    // Løv slipper lys gjennom: litt egenlys, ellers blir skyggesiden nesten svart
+    if (green) Object.assign(src.material, { emissive: new THREE.Color(0xffffff), emissiveMap: src.material.map, emissiveIntensity: 0.3 });
+    list.forEach((p, i) => {
+      const k = p.scale ?? 1;
+      im.setMatrixAt(i, mtx.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(Y, p.ry), new THREE.Vector3(k * (p.slim ?? 1), k, k * (p.slim ?? 1))));
+      if (green) im.setColorAt(i, col.setScalar(1.05 + ((i * 37) % 10) * 0.03));   // litt ulik lyshet
+      for (const s of [p.stand].flat()) if (s) s.visible = false;
+    });
+    im.castShadow = im.receiveShadow = true;
+    im.computeBoundingSphere();
+    im.name = 'prop_' + name;
+    scene.add(im);
+    used += list.length;
   }
   return used;
 }

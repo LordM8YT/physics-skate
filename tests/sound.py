@@ -19,14 +19,14 @@ with sync_playwright() as p:
     run("rett i muren", "const s = g.spot('wallRun'); g.board.reset(s, 0); g.step(30, {}); g.board.body.setLinvel({x: 5, y: 0, z: 0}, true); g.step(300, {})", ["impact", "thud"], ["pop", "clank"])
     # Nivåer: regn ut hver lyd i en OfflineAudioContext
     levels = pg.evaluate("""async () => {
-        const V = window.__game.sound.Voices, out = {};
-        for (const n of ['pop','impact','seam','clank','thud','scuff','roll']) {
-            const c = new OfflineAudioContext(1, 22050, 44100), v = new V(c); v.master.gain.value = 1;
-            if (n === 'roll') v.set(v.roll, 0.35, 1200); else v[n](1);
+        const V = window.__game.sound.Voices, out = {}, R = Math.random; Math.random = () => 0.4;
+        for (const n of ['pop','impact','seam','clank','thud','scuff','roll','grind_rail','grind_ledge','shoe']) {
+            const c = new OfflineAudioContext(1, 22050, 44100), v = await V.create(c); v.master.gain.value = 1;
+            if (v[n].gain) v.set(v[n], 0.6); else v[n](1);
             const d = (await c.startRendering()).getChannelData(0); let pk = 0, e = 0;
             for (const x of d) { pk = Math.max(pk, Math.abs(x)); e += x * x; }
             out[n] = [+pk.toFixed(3), +Math.sqrt(e / d.length).toFixed(3)];
-        } return out; }""")
+        } Math.random = R; return out; }""")
     for k, (pk, rms) in levels.items():
         print(f"nivå {k:23} topp {pk} rms {rms}")
         if not 0.05 < pk < 1.0: errors.append(f"nivå {k}: topp {pk}")

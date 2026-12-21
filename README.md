@@ -155,7 +155,7 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 
 ## Lyd
 
-All lyd lages av fysikken i `src/sound.js`, uten lydfiler: rulling følger farten, smell følger hvor brått brettet endrer fart, og hjulene klikker når akslene krysser skjøtene i betongen. Volumet justeres i innstillingene.
+Ekte skateopptak fra Freesound (alle CC0, se [CREDITS](src/assets/sfx/CREDITS.md)), styrt av fysikken i `src/sound.js`: rulling følger farten, landinger følger hvor brått brettet endrer fart, og hjulene klikker når akslene krysser skjøtene i betongen. Volumet justeres i innstillingene.
 
 ## 3D-modeller
 
@@ -172,7 +172,9 @@ npm run build && npm run kit
 |---|---|
 | `src/assets/park-kit.glb` | Modellene som spillet laster |
 | `assets/unreal/park-kit.fbx` | Samme modeller for en Unreal-versjon |
-| `assets/meshy/tasks.json` | Meshy-modeller (trær, busk, benk, søppelkasse, lyskaster, piknikbord, paviljong, plantekasse, sykkelstativ) – ikke koblet inn i spillet ennå |
+| `src/assets/props.glb` | Trær, busker, møbler, lysmaster og paviljong laget i Meshy, pakket av `tools/blender/pack_props.py` |
+| `assets/unreal/props.fbx` | De samme modellene for Unreal |
+| `assets/meshy/tasks.json` | Oppgave-ID-ene i Meshy (originalene i full oppløsning) |
 
 ## Bidra og lisens
 
