@@ -1,5 +1,6 @@
 // Meny, innstillinger, kontrollhjelp og HUD.
 import '@fontsource-variable/archivo/wdth.css';
+import { GOALS, RUN_TIME, fmt } from './score.js';
 import { SETTINGS, saveSettings, resetSettings, DEFAULTS } from './settings.js';
 
 const CSS = `
@@ -64,13 +65,31 @@ body.inmenu :is(.hud,.topbtns,.rotate,.firsthint,.tc-push,.tc-hint,.tc-fhint){vi
 .line.bad b{background:var(--fall);color:#fff}
 .line b.hit{animation:hit .16s ease-out}
 @keyframes hit{from{transform:scale(1.22)}}
+.pts{font-weight:850;font-stretch:110%;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(20,26,40,.8);min-height:29px}
+.pts.bank{font-size:40px;color:var(--curb)}
+.run{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));background:var(--tar);padding:8px 16px 9px;display:flex;align-items:baseline;gap:14px;font-variant-numeric:tabular-nums}
+.run[hidden],.name[hidden]{display:none}
+.run b{font-size:32px;font-weight:850;font-stretch:110%;letter-spacing:-.02em;line-height:1}.run span{font-weight:750;font-size:20px;color:var(--curb)}
+.run.low{background:var(--fall)}.run.low span{color:#fff}
+.count{font-weight:600;font-size:.72em;margin-left:.4em}
+.goals,.ranks{list-style:none;margin:0;padding:0}
+.goals li{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-weight:650}
+.goals .done{color:var(--soft)}.goals .done span{color:var(--tar);font-weight:850}
+.ranks{counter-reset:r}.ranks li{counter-increment:r;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.ranks li::before{content:counter(r);font-weight:850}.ranks b{font-weight:750;overflow:hidden;text-overflow:ellipsis}.ranks strong{font-weight:850;font-variant-numeric:tabular-nums;grid-column:3;grid-row:1}
+.ranks span{grid-column:2/4;font-size:14px;color:var(--soft)}.ranks .empty{display:block}.ranks .empty::before{content:none}
+.ranks .mine{background:var(--tar);color:var(--curb);margin:0 -12px;padding:9px 12px}.ranks .mine span{color:#fff}
+.big{font-size:clamp(34px,8vh,64px);font-weight:900;font-stretch:118%;letter-spacing:-.03em;line-height:1;margin:0}
+.name{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:16px 0;font-weight:700}
+.name input{font:inherit;font-size:18px;color:var(--tar);background:transparent;border:2px solid var(--tar);border-radius:0;padding:9px 12px;width:210px;-webkit-user-select:text;user-select:text}
+.name input:focus{outline:3px solid var(--tar);outline-offset:2px}
 .rot{font-weight:750;font-size:19px;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(20,26,40,.8);min-height:27px}
 .bal{width:min(340px,44vw);opacity:0;transition:opacity .2s;text-align:center;font-weight:750;text-shadow:0 1px 6px rgba(20,26,40,.8);font-variant-numeric:tabular-nums}
 .bal.on{opacity:1}
 .bar{position:relative;height:14px;background:var(--tar);margin-top:6px}
 .bar em{position:absolute;top:0;bottom:0;background:#fff;opacity:.38}
 .bar i{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;background:var(--curb)}
-.dbg{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;background:var(--tar);padding:8px 12px;white-space:pre;display:none}
+.dbg{position:absolute;left:max(24px,env(safe-area-inset-left));top:calc(max(16px,env(safe-area-inset-top)) + 64px);font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;background:var(--tar);padding:8px 12px;white-space:pre;display:none}
 .topbtns{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;z-index:9}
 .ui .round{width:48px;height:48px;background:var(--tar);color:#fff;display:grid;place-items:center}
 .ui .round:hover{background:var(--curb);color:var(--tar)}
@@ -83,7 +102,7 @@ body.inmenu :is(.hud,.topbtns,.rotate,.firsthint,.tc-push,.tc-hint,.tc-fhint){vi
 @media (pointer:coarse){
   .speed{top:max(14px,env(safe-area-inset-top));bottom:auto}.speed b{font-size:44px}
   .play{top:max(16px,env(safe-area-inset-top));bottom:auto;width:50vw;gap:6px}.line{order:-1;gap:4px}
-  .line b{font-size:21px;padding:3px 10px 4px}.line span{font-size:13px;padding:3px 8px}.dbg{top:76px}
+  .line b{font-size:21px;padding:3px 10px 4px}.line span{font-size:13px;padding:3px 8px}.dbg{top:118px}.run{top:66px;padding:5px 10px 6px;gap:9px}.run b{font-size:22px}.run span{font-size:16px}.pts{font-size:20px;min-height:0}.pts.bank{font-size:28px}
 }
 @media (orientation:portrait) and (pointer:coarse){.rotate{display:block}.play{top:calc(max(14px,env(safe-area-inset-top)) + 112px);width:92vw}.bal{width:60vw}}
 @media (orientation:portrait) and (max-width:820px){
@@ -91,6 +110,7 @@ body.inmenu :is(.hud,.topbtns,.rotate,.firsthint,.tc-push,.tc-hint,.tc-fhint){vi
   .title{font-size:min(14vw,86px)}.sub{margin-bottom:20px;font-size:16px}.ui .item.big{font-size:36px}
   .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px}
 }
+@media (max-height:460px) and (orientation:landscape){#o-start .menu,#o-pause .menu{display:grid;grid-template-columns:1fr 1fr}#o-start .big,#o-pause .big{grid-column:1/3}.ui .item{font-size:16px;padding-right:8px}.ui .item:nth-child(odd){padding-left:16px}.big{font-size:30px}.name{margin:8px 0}#o-start .sheet,#o-pause .sheet{width:min(52vw,600px)}.title{font-size:min(6.6vw,15vh,86px)}}
 @media (max-height:460px){.sheet{padding-top:14px;padding-bottom:14px}.sub{margin-bottom:10px}.actions{margin-top:10px}}
 @media (max-width:900px){.firsthint{display:none!important}}
 @media (prefers-reduced-motion:reduce){.line,.bal{transition:none}.line b.hit{animation:none}}
@@ -147,18 +167,15 @@ const ICON = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
 };
 const COARSE = matchMedia('(pointer: coarse)');
-const LINE_GAP = 3000;   // ms uten nytt triks før linja er slutt
 
 export class UI {
-  constructor({ onStart, onRestart, onSettings }) {
-    Object.assign(this, { onStart, onRestart, onSettings });
+  constructor({ score, store, onPlay, onHome, onRestart, onSettings }) {
+    Object.assign(this, { score, store, onPlay, onHome, onRestart, onSettings });
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.root = Object.assign(document.createElement('div'), { className: 'ui' });
     document.body.appendChild(this.root);
     this.open = null;
-    this.line = [];
-    this.lineAt = 0;
-    this.lastToast = { text: '', t: 0 };
+    this.seen = -1;
     this.buildHud();
     this.buildMenus();
     addEventListener('keydown', (e) => this.keyNav(e));
@@ -169,8 +186,9 @@ export class UI {
   buildHud() {
     this.hud = this.el(`<div class="hud">
       <div class="speed"><b id="h-speed">0</b><span>km/t</span><span class="fakie" id="h-fakie" hidden>Fakie</span></div>
-      <div class="play"><div class="rot" id="h-rot"></div><div class="line" id="h-line" role="status"></div>
+      <div class="play"><div class="rot" id="h-rot"></div><div class="line" id="h-line"></div><div class="pts" id="h-pts" role="status"></div>
         <div class="bal" id="h-bal"><span id="h-ballabel"></span><div class="bar"><em id="h-zone"></em><i id="h-dot"></i></div></div></div>
+      <div class="run" id="h-run" hidden><b id="h-total">0</b><span id="h-time"></span></div>
       <div class="dbg" id="h-dbg"></div></div>`);
     this.root.appendChild(this.hud);
     this.top = this.el(`<div class="topbtns"><button class="round" id="b-reset" aria-label="Start på nytt" title="Start på nytt (R)">${ICON.reset}</button><button class="round" id="b-menu" aria-label="Pause" title="Pause (Esc)">${ICON.pause}</button></div>`);
@@ -182,35 +200,48 @@ export class UI {
     this.padToast = this.root.appendChild(this.el(`<div class="padtoast"></div>`));
     this.firstHint = this.root.appendChild(this.el(`<div class="firsthint"><span><b>W</b>dytt</span><span><b>A D</b>sving</span><span><b>Space</b>hold og slipp for ollie</span><span><b>Q</b>kickflip</span></div>`));
     const $ = (id) => this.hud.querySelector('#' + id);
-    this.h = { speed: $('h-speed'), fakie: $('h-fakie'), line: $('h-line'), rot: $('h-rot'), bal: $('h-bal'), label: $('h-ballabel'), dot: $('h-dot'), zone: $('h-zone'), dbg: $('h-dbg') };
+    this.h = { speed: $('h-speed'), fakie: $('h-fakie'), line: $('h-line'), pts: $('h-pts'), run: $('h-run'), total: $('h-total'), time: $('h-time'), rot: $('h-rot'), bal: $('h-bal'), label: $('h-ballabel'), dot: $('h-dot'), zone: $('h-zone'), dbg: $('h-dbg') };
   }
 
   buildMenus() {
     const item = (a, text, big) => `<button class="item${big ? ' big' : ''}" data-a="${a}">${text}</button>`;
     const start = this.el(`<div class="overlay" id="o-start"><div class="sheet">
       <h1 class="title"><span>PHYSICS</span><span>SKATE</span></h1><p class="sub">NO ANIMATIONS. JUST PHYSICS.</p>
-      <div class="menu">${item('start', 'Start', true)}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}</div></div></div>`);
+      <div class="menu">${item('start', 'Start', true)}${item('run', 'Runde på 2 minutter')}${item('goals', 'Oppdrag <span class="count" id="g-count"></span>')}${item('board', 'Toppliste')}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}</div></div></div>`);
     const pause = this.el(`<div class="overlay" id="o-pause"><div class="sheet"><h2>Pause</h2>
-      <div class="menu">${item('resume', 'Fortsett', true)}${item('restart', 'Start på nytt')}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}</div></div></div>`);
+      <div class="menu">${item('resume', 'Fortsett', true)}${item('restart', 'Start på nytt')}${item('goals', 'Oppdrag')}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}${item('home', 'Til hovedmenyen')}</div></div></div>`);
+    const back = (t) => `<div class="actions"><button class="act main" data-a="back">${t}</button></div>`;
+    const goals = this.el(`<div class="overlay" id="o-goals"><div class="sheet wide"><h2>Oppdrag</h2><div class="scroll"><ul class="goals" id="g-list"></ul></div>${back('Tilbake')}</div></div>`);
+    const board = this.el(`<div class="overlay" id="o-board"><div class="sheet wide"><h2>Toppliste</h2><div class="tabs" id="b-tabs"><button class="tab" data-list="run">Runder</button><button class="tab" data-list="line">Beste linjer</button></div>
+      <div class="scroll"><ol class="ranks" id="b-list"></ol></div>${back('Tilbake')}</div></div>`);
+    const result = this.el(`<div class="overlay" id="o-result"><div class="sheet wide"><h2 id="r-head"></h2><p class="big" id="r-points"></p><p class="note" id="r-note"></p>
+      <label class="name" id="r-name"><span>Navnet ditt på topplista</span><input type="text" maxlength="14" autocomplete="off" spellcheck="false" id="r-input"></label>
+      <div class="scroll"><ol class="ranks" id="r-list"></ol></div>
+      <div class="actions"><button class="act main" data-a="run">Ny runde</button><button class="act" data-a="home">Hovedmeny</button></div></div></div>`);
     const settings = this.el(`<div class="overlay" id="o-settings"><div class="sheet wide"><h2>Innstillinger</h2><div class="scroll" id="s-rows"></div>
       <div class="actions"><button class="act main" data-a="back">Ferdig</button><button class="act" data-a="defaults">Tilbakestill alt</button></div></div></div>`);
     const controls = this.el(`<div class="overlay" id="o-controls"><div class="sheet wide"><h2>Kontroller</h2><div class="tabs" id="c-tabs"></div>
       <div class="scroll"><dl class="keys" id="c-keys"></dl>
       <p class="note">Grind: ta en ollie med fullt huk, og land med truckene på kanten.</p></div>
       <div class="actions"><button class="act main" data-a="back">Tilbake</button></div></div></div>`);
-    this.overlays = { start, pause, settings, controls };
+    this.overlays = { start, pause, settings, controls, goals, board, result };
     for (const o of Object.values(this.overlays)) this.root.appendChild(o);
     this.root.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (!a) return;
-      if (a === 'start' || a === 'resume') this.hide();
-      if (a === 'start') { this.onStart?.(); this.showFirstHint(); }
-      if (a === 'restart') { this.hide(); this.onRestart(); }
+      if (['start', 'run', 'resume', 'restart'].includes(a)) this.hide();
+      if (a === 'start' || a === 'run') { this.onPlay(a === 'run'); this.showFirstHint(); }
+      if (a === 'restart') { if (this.score.mode === 'run') this.onPlay(true); else this.onRestart(); }
+      if (a === 'home') { this.onHome(); this.show('start'); }
+      if (a === 'goals') { this.renderGoals(); this.show('goals', this.open); }
+      if (a === 'board') { this.renderBoard('run'); this.show('board', this.open); }
       if (a === 'settings') { this.renderSettings(); this.show('settings', this.open); }
       if (a === 'controls') this.show('controls', this.open);
       if (a === 'back') this.show(this.returnTo ?? 'pause');
       if (a === 'defaults') { resetSettings(); this.renderSettings(); this.onSettings(); }
     });
+    board.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => this.renderBoard(b.dataset.list)));
+    result.querySelector('#r-input').addEventListener('input', (e) => { this.store.rename(this.resultRow, e.target.value); this.renderRanks('#r-list', 'run', this.resultRow); });
     // Bare ett punkt er markert om gangen, også når musa tar over for tastaturet
     this.root.addEventListener('pointermove', (e) => {
       const b = e.pointerType === 'mouse' && e.target.closest('.item');
@@ -270,12 +301,51 @@ export class UI {
       CONTROLS[tab].map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join('');
   }
 
+  renderGoals() {
+    this.overlays.goals.querySelector('#g-list').replaceChildren(...GOALS.map((g) => {
+      const li = Object.assign(document.createElement('li'), { textContent: g.text, className: this.store.goalDone(g.id) ? 'done' : '' });
+      li.append(Object.assign(document.createElement('span'), { textContent: this.store.goalDone(g.id) ? 'Klart' : '' }));
+      return li;
+    }));
+  }
+  goalToast(g) {
+    const left = GOALS.filter((x) => !this.store.goalDone(x.id)).length;
+    this.toast(left ? `Oppdrag klart: ${g.text}` : `Alle oppdrag klart! Siste: ${g.text}`, 4000);
+  }
+  // Navn skrives av spillere: alltid textContent, aldri HTML
+  renderRanks(sel, kind, mine) {
+    const rows = this.store.list(kind), ol = this.root.querySelector(sel);
+    if (!rows.length) { ol.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: kind === 'run' ? 'Ingen runder ennå. Kjør en runde på 2 minutter for å komme på lista.' : 'Ingen linjer ennå. Land flere triks etter hverandre for å komme på lista.' })); return; }
+    ol.replaceChildren(...rows.map((r) => {
+      const li = document.createElement('li'); if (r === mine) li.className = 'mine';
+      for (const [tag, text] of [['b', r.name], ['span', r.detail], ['strong', fmt(r.points)]]) li.append(Object.assign(document.createElement(tag), { textContent: text }));
+      return li;
+    }));
+  }
+  renderBoard(kind) {
+    this.overlays.board.querySelectorAll('.tab').forEach((b) => { const on = b.dataset.list === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    this.renderRanks('#b-list', kind);
+  }
+  showResult(r, placed) {
+    const $ = (id) => this.overlays.result.querySelector(id);
+    this.resultRow = placed?.row ?? null;
+    $('#r-head').textContent = placed?.place === 1 ? 'Ny rekord!' : 'Runden er over';
+    $('#r-points').textContent = `${fmt(r.points)} poeng`;
+    $('#r-note').textContent = r.points ? `Beste linje ga ${fmt(r.bestLine)}.${placed ? ` Du er nummer ${placed.place} på denne enheten.` : ' Ikke nok til topplista denne gangen.'}` : 'Land triks etter hverandre uten å falle for å få poeng.';
+    $('#r-name').hidden = !placed;
+    $('#r-input').value = this.store.data.name;
+    this.renderRanks('#r-list', 'run', this.resultRow);
+    this.show('result');
+    $('[data-a=run]').focus({ preventScroll: true });
+  }
+
   show(name, returnTo) {
+    if (name === 'start') this.root.querySelector('#g-count').textContent = `${GOALS.filter((g) => this.store.goalDone(g.id)).length} av ${GOALS.length}`;
     for (const [k, o] of Object.entries(this.overlays)) o.classList.toggle('on', k === name);
     if (returnTo !== undefined) this.returnTo = returnTo;
     this.open = name;
     document.body.classList.add('inmenu');
-    const first = name === 'controls' ? this.overlays.controls.querySelector('.tab.on') : this.focusables()[0];
+    const first = name === 'controls' || name === 'board' ? this.overlays[name].querySelector('.tab.on') : this.focusables()[0];
     first?.focus({ preventScroll: true });
   }
   hide() {
@@ -286,8 +356,9 @@ export class UI {
   }
   // Ett steg tilbake: undermeny -> menyen den ble åpnet fra, pause -> spillet
   back() {
-    if (this.open === 'settings' || this.open === 'controls') this.show(this.returnTo ?? 'pause');
+    if (['settings', 'controls', 'goals', 'board'].includes(this.open)) this.show(this.returnTo ?? 'pause');
     else if (this.open === 'pause') this.hide();
+    else if (this.open === 'result') { this.onHome(); this.show('start'); }
   }
   toggle() { if (this.open) this.back(); else this.show('pause'); }
 
@@ -319,6 +390,7 @@ export class UI {
   }
   keyNav(e) {
     if (!this.open) return;
+    if (e.target.type === 'text') { if (e.code === 'Enter') this.move(1); if (!e.code.startsWith('Arrow') || /Left|Right/.test(e.code)) return; }
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp') this.move(e.code === 'ArrowDown' ? 1 : -1);
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') this.adjust(e.code === 'ArrowRight' ? 1 : -1);
     else return;
@@ -338,40 +410,51 @@ export class UI {
   showPadToast(name) {
     this.padSeen = true;
     this.firstHint.classList.remove('on');
-    this.padToast.textContent = `Håndkontroll tilkoblet: ${name.split('(')[0].trim().slice(0, 40)}`;
+    this.toast(`Håndkontroll tilkoblet: ${name.split('(')[0].trim().slice(0, 40)}`);
+  }
+  toast(text, ms = 2500) {
+    this.padToast.textContent = text;
     this.padToast.style.display = 'block';
     clearTimeout(this._pt);
-    this._pt = setTimeout(() => { this.padToast.style.display = 'none'; }, 2500);
+    this._pt = setTimeout(() => { this.padToast.style.display = 'none'; }, ms);
   }
 
   // --- HUD ---
-  // Triks på rad uten fall blir en linje: tidligere triks vises foran det siste
-  pushTrick({ text, bad, done }) {
-    if (bad) this.line = [];
-    // En grind meldes når den starter og når den er ferdig: oppdater samme triks med varigheten
-    if (done && this.line.at(-1) === text) this.line.pop();
-    this.line.push(done ? `${text} ${done}` : text);
-    this.lineAt = performance.now();
-    const h = this.h.line;
-    h.replaceChildren(...this.line.slice(-4).map((t, i, a) =>
-      Object.assign(document.createElement(i === a.length - 1 ? 'b' : 'span'), { textContent: t, className: i === a.length - 1 ? 'hit' : '' })));
-    h.className = 'line on' + (bad ? ' bad' : '');
-    if (bad) this.line = [];
-    else this.firstHint.classList.remove('on');
+  // Linja: trikset du nettopp landet er størst, de forrige står foran
+  renderLine() {
+    const sc = this.score, h = this.h, msg = sc.message;
+    const items = sc.items.map((i) => ({ n: i.name, i })).slice(-4);
+    if (items.length) {
+      h.line.replaceChildren(...items.map(({ n }, k) => Object.assign(document.createElement(k === items.length - 1 ? 'b' : 'span'), { textContent: n, className: k === items.length - 1 ? 'hit' : '' })));
+      this.firstHint.classList.remove('on');
+    } else if (msg?.bad) h.line.replaceChildren(Object.assign(document.createElement('b'), { textContent: msg.text, className: 'hit' }));
+    h.line.className = 'line' + (items.length || msg?.bad ? ' on' : '') + (msg?.bad && !items.length ? ' bad' : '');
+    h.pts.className = 'pts' + (msg && !msg.bad && !items.length ? ' bank' : '');
+    if (!items.length) {
+      h.pts.textContent = !msg ? '' : msg.bad ? (msg.lost ? `Mistet ${fmt(msg.lost)} poeng` : '') : msg.text;
+      this.msgAt = msg ? performance.now() : 0;
+    }
   }
 
   updateHud(s) {
     const h = this.h;
     h.speed.textContent = Math.round(s.speed * 3.6);
     h.fakie.hidden = !s.fakie;
-    // Nytt triks = ny tekst, eller samme tekst satt på nytt (tiden hopper opp igjen)
-    const t = s.toast ? s.toast.time : 0;
-    if (s.toast && (s.toast.text !== this.lastToast.text || t > this.lastToast.t + 1e-6)) this.pushTrick(s.toast);
-    this.lastToast = { text: s.toast?.text ?? '', t };
-    if (s.busy) this.lineAt = performance.now();   // i lufta, manual eller grind: linja lever
-    if (h.line.classList.contains('on') && !s.toast && performance.now() - this.lineAt > (s.fallen ? 0 : LINE_GAP)) {
-      h.line.classList.remove('on');
-      this.line = [];
+    const sc = this.score;
+    if (sc.version !== this.seen) { this.seen = sc.version; this.renderLine(); }
+    if (sc.items.length) {
+      const m = sc.mult, last = sc.items.at(-1), b = h.line.lastElementChild;
+      h.pts.textContent = m > 1 ? `${fmt(sc.points / m)} × ${m}` : fmt(sc.points);
+      const label = last.kind === 'grind' || last.kind === 'manual' ? `${last.name} ${num(last.time, 1)} s` : last.name;
+      if (b.textContent !== label) b.textContent = label;
+    } else if (this.msgAt && performance.now() - this.msgAt > 2000) { this.msgAt = 0; h.line.classList.remove('on'); h.pts.textContent = ''; }
+    const run = sc.mode === 'run';
+    h.run.hidden = !run && !sc.total;
+    if (!h.run.hidden) {
+      h.total.textContent = fmt(sc.total);
+      const t = Math.ceil(sc.time);
+      h.time.textContent = !run ? 'poeng' : t ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : 'Fullfør linja!';
+      h.run.classList.toggle('low', run && t <= 10);
     }
     h.rot.textContent = s.rotation ?? (s.air > 0.35 ? `${num(s.air, 1)} s i lufta` : '');
     // Balansemåler: posisjon 0..1, trygg sone [a,b]. Vises bare når den trengs.

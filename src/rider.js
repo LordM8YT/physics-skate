@@ -32,6 +32,7 @@ export class Rider {
     this.bailTimer = 0;
     this.tipTimer = 0;
     this.stats = { pops: 0, lands: 0, bails: 0 };
+    this.events = [];         // landede triks og fall, leses av score.js
 
     this.figure = new Figure(scene, world);
     this.balance = new Balance();
@@ -200,6 +201,8 @@ export class Rider {
     this.state = 'riding';
     this.lastAir = this.airTime;
     this.lastTrick = this.trickName();
+    this.events.push({ type: 'trick', name: this.lastTrick, air: this.airTime, fakie: this.popFakie,
+      flips: Math.round(this.rollAcc / (2 * Math.PI)), shoves: Math.round(this.yawAcc / Math.PI), spins: Math.round(this.spinAcc / Math.PI) });
     this.stats.lands++;
     this.tipTimer = 0;
   }
@@ -227,6 +230,7 @@ export class Rider {
     this.bailTimer = A.respawnTime;
     this.stats.bails++;
     this.setStatus('FALL: ' + reason);
+    this.events.push({ type: 'bail', reason });
   }
 
   // Stå opp igjen der brettet er
@@ -329,6 +333,7 @@ export class Rider {
 
     if (this.state === 'bailed') {
       this.bailTimer -= dt;
+      this.figure.limitRagdoll(dt);
       if (this.bailTimer <= 0) this.respawn();
       return;
     }
@@ -466,6 +471,7 @@ export class Rider {
   poseNow() {
     const board = this.board, b = board.body;
     const bq = q4(b.rotation());
+    this.figure.travel = (this.state === 'air' ? this.popFakie : board.fakie) ? -1 : 1;
     if (this.state === 'riding') {
       const lift = THREE.MathUtils.degToRad(board.manual ? board.lift : 0);
       const P = pose({

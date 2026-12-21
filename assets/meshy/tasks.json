@@ -1,13 +1,47 @@
 {
   "note": "Meshy-oppgaver for Physics Skate (smart topology T3, tekstur meshy-7 2k). Last ned glb/fbx fra meshy.ai eller via Meshy-API.",
-  "oak_tree":   {"preview": "01a29a39-b64e-7590-b5b2-418044e71719", "textured": "01a29a3b-01da-7061-9b20-a68549c7aec8"},
-  "maple_tree": {"preview": "01a29a39-c687-77d3-82d3-c957eff84076", "textured": "01a29a3b-1336-717f-b889-bf69ab9a14f4"},
-  "bush":       {"preview": "01a29a39-d1b7-73c0-ba73-9e5ce679000b", "textured": "01a29a3b-2258-7772-800a-50d5e3d0a79e"},
-  "bench":      {"preview": "01a29a39-dd9b-73d6-98f6-7728269c6c7e", "textured": "01a29a3b-2c33-735f-8450-b73dd6eb22ac"},
-  "trash_bin":  {"preview": "01a29a39-e864-7270-a54d-74181fb596aa", "textured": "01a29a3b-3515-7013-9aa3-5986f3b15db8"},
-  "floodlight": {"preview": "01a29a39-f1c0-7101-b3b5-ea82cced8fd2", "textured": "01a29a3b-404b-745c-8efc-9f7bed54ffb5"},
-  "picnic_table": {"preview": "01a29a39-fbac-70ac-97bb-246aa3b0118d", "textured": "01a29a3b-4c09-7790-910b-c93f104eb7fb"},
-  "pavilion":   {"preview": "01a29a3a-076c-7121-8297-729780bd5714", "textured": "01a29a3b-5817-76c7-b709-e246f1b522e7"},
-  "planter":    {"preview": "01a29a3a-0ff5-76c4-ad4f-d7027d8c7c25", "textured": "01a29a3b-6170-7770-8ca5-eea0da6673d1"},
-  "bike_rack":  {"preview": "01a29a3a-19a1-716d-bc58-f7836b585a41", "textured": "01a29a3b-6c8c-73c7-84f1-102293b2d9f5"}
+  "oak_tree": {
+    "preview": "01a29a39-b64e-7590-b5b2-418044e71719",
+    "textured": "01a29a3b-01da-7061-9b20-a68549c7aec8"
+  },
+  "maple_tree": {
+    "preview": "01a29a39-c687-77d3-82d3-c957eff84076",
+    "textured": "01a29a3b-1336-717f-b889-bf69ab9a14f4"
+  },
+  "bush": {
+    "preview": "01a29a39-d1b7-73c0-ba73-9e5ce679000b",
+    "textured": "01a29a3b-2258-7772-800a-50d5e3d0a79e"
+  },
+  "bench": {
+    "preview": "01a29a39-dd9b-73d6-98f6-7728269c6c7e",
+    "textured": "01a29a3b-2c33-735f-8450-b73dd6eb22ac"
+  },
+  "trash_bin": {
+    "preview": "01a29a39-e864-7270-a54d-74181fb596aa",
+    "textured": "01a29a3b-3515-7013-9aa3-5986f3b15db8"
+  },
+  "floodlight": {
+    "preview": "01a29a39-f1c0-7101-b3b5-ea82cced8fd2",
+    "textured": "01a29a3b-404b-745c-8efc-9f7bed54ffb5"
+  },
+  "picnic_table": {
+    "preview": "01a29a39-fbac-70ac-97bb-246aa3b0118d",
+    "textured": "01a29a3b-4c09-7790-910b-c93f104eb7fb"
+  },
+  "pavilion": {
+    "preview": "01a29a3a-076c-7121-8297-729780bd5714",
+    "textured": "01a29a3b-5817-76c7-b709-e246f1b522e7"
+  },
+  "planter": {
+    "preview": "01a29a3a-0ff5-76c4-ad4f-d7027d8c7c25",
+    "textured": "01a29a3b-6170-7770-8ca5-eea0da6673d1"
+  },
+  "bike_rack": {
+    "preview": "01a29a3a-19a1-716d-bc58-f7836b585a41",
+    "textured": "01a29a3b-6c8c-73c7-84f1-102293b2d9f5"
+  },
+  "skater": {
+    "preview": "01a29a6a-ade9-70a6-aa27-e098df78c3e7",
+    "textured": "01a29a70-2fb9-77b3-9f9f-ab7854906b62"
+  }
 }

@@ -59,7 +59,7 @@ export class Voices {
   pop(k) { this.hit('pop', 0.9 * k, vary(0.07)); }
   // Myke støt er dempede; harde har hele klangen og brettet som smeller
   impact(k) { this.hit(Math.random() < 0.5 ? 'land1' : 'land2', 0.9 * k, vary(0.07), { tone: 2500 + 12000 * k }); if (k > 0.55) this.hit('clack', 0.55 * k, vary(0.06)); }
-  seam(k) { this.hit('clack', 0.2 * k, 1.5 * vary(0.08), { tone: 1500 + 1500 * k }); }
+  seam(k) { this.hit('seam' + (1 + Math.floor(Math.random() * 3)), k, vary(0.06), { tone: 2500 + 6000 * k }); }
   clank(k) { this.hit('clank' + (1 + Math.floor(Math.random() * 3)), 0.8 * k, vary(0.05)); }
   thud(k) { this.hit('body', 0.95 * k, vary(0.08)); }
   scuff(k) { this.hit('shoe', 0.5 * k, 1.35 * vary(0.1), { from: Math.random() * 2, dur: 0.24, tone: 5200 }); }
@@ -128,9 +128,16 @@ export class Sound {
     }
     // Skjøter i bakken: først foraksel, så bakaksel ("dunk-dunk")
     if (c.y < 0.16 && board.wheelsInContact() > 0) {
-      const k = Math.min(1, 0.15 + board.speed() * 0.12);
+      const k = this.seamLevel(board.speed());
       c.axles.forEach((a, i) => { if (a[0] !== p.axles[i][0] || a[1] !== p.axles[i][1]) this.play('seam', k); });
     }
+  }
+
+  // Følger rullelyden, så klikkene høres like tydelig i lav og høy fart
+  seamLevel(v) { return Math.min(1.1, 0.11 * v ** 1.2); }
+  rollMix(V, v, wheels) {
+    const roll = Math.min(1, v / 7) * (wheels / 4);
+    V.set(V.roll, Math.sqrt(roll) * roll * 0.9 + roll * 0.25, 0.72 + v * 0.065, 1800 + v * 1100);
   }
 
   // Kalles hvert bilde: de kontinuerlige lydene
@@ -139,8 +146,8 @@ export class Sound {
     if (!V) return;
     const { board } = this, v = board.speed(), n = board.wheelsInContact(), g = board.grind;
     V.master.gain.setTargetAtTime(paused ? 0 : this.volume, V.ctx.currentTime, 0.06);
-    const roll = g ? 0 : Math.min(1, v / 7) * (n / 4), rail = g?.kind === 'rail';
-    V.set(V.roll, Math.sqrt(roll) * roll * 0.9 + roll * 0.25, 0.72 + v * 0.065, 1800 + v * 1100);
+    const rail = g?.kind === 'rail';
+    this.rollMix(V, g ? 0 : v, n);
     V.set(V.grind_rail, rail ? 0.35 + Math.min(1, v / 6) * 0.6 : 0, 0.8 + v * 0.05);
     V.set(V.grind_ledge, g && !rail ? 0.4 + Math.min(1, v / 6) * 0.7 : 0, 0.8 + v * 0.05);
     V.set(V.shoe, this.braking && v > 0.4 ? 0.12 + Math.min(1, v / 6) * 0.3 : 0, 1.15, 4500);

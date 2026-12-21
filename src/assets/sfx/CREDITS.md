@@ -4,7 +4,7 @@ Alle opptakene er ekte, og originalene er lagt ut som **Creative Commons 0** (CC
 
 | Fil | Opptak | Av |
 |---|---|---|
-| roll | [Concrete Skatepark-Transition-Cruising](https://freesound.org/s/478162/) | bspiller5 |
+| roll, seam1–3 | [Concrete Skatepark-Transition-Cruising](https://freesound.org/s/478162/) | bspiller5 |
 | land1, land2 | [Concrete Ledge-Multiple Lands-1](https://freesound.org/s/478164/) | bspiller5 |
 | pop | [popping up skateboard](https://freesound.org/s/515226/) | nolimitkid |
 | clack | [Longboard hitting the ground](https://freesound.org/s/153285/) | gerardcatala |

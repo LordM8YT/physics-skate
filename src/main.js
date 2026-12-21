@@ -4,6 +4,7 @@ import * as CONFIG from './config.js';
 import { buildPark, applyKit, applyProps } from './park.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import kitUrl from './assets/park-kit.glb?url';
+import skaterUrl from './assets/skater.glb?url';
 import propsUrl from './assets/props.glb?url';
 import { Board } from './board.js';
 import { Rider } from './rider.js';
@@ -11,6 +12,8 @@ import { createTouchControls, TOUCH } from './touch.js';
 import { createFlick, FLICK } from './flick.js';
 import { createGamepad } from './gamepad.js';
 import { bytes } from './bytes.js';
+import { Score } from './score.js';
+import { Store } from './leaderboard.js';
 import { Sound } from './sound.js';
 import { Smoother } from './smooth.js';
 import { CameraRig } from './camera.js';
@@ -83,6 +86,7 @@ park.kitLoaded = import('three/examples/jsm/loaders/GLTFLoader.js')
     const load = (url, use) => bytes(url).then((b) => l.parseAsync(b, '')).then(use).catch((e) => console.warn('modeller ikke lastet:', e));
     return Promise.all([
       load(kitUrl, (g) => { park.kitCount = applyKit(scene, park, g); }),
+      load(skaterUrl, (g) => { rider.figure.useModel(g.scene.getObjectByProperty('isMesh', true)); }),
       load(propsUrl, (g) => { park.propCount = applyProps(scene, park, g); }),
     ]);
   })
@@ -96,7 +100,7 @@ const board = new Board(scene, world, park.grindables);
 const rider = new Rider(scene, world, board);
 const debug = new Debug(scene, world, board, rider);
 const sound = new Sound(board, rider);
-const smoother = new Smoother([board.root, ...Object.values(rider.figure.meshes)], () => { board.syncVisuals(); rider.syncVisuals(); });
+const smoother = new Smoother([board.root, ...Object.values(rider.figure.meshes), ...rider.figure.skin.skeleton.bones], () => { board.syncVisuals(); rider.syncVisuals(); });
 const rig = new CameraRig(camera, world, renderer.domElement);
 
 // --- Input: tastatur + mus-flikk + touch + håndkontroll slås sammen ---
@@ -119,8 +123,14 @@ function applySettings() {
   applyQuality();
 }
 
-const restart = () => { rider.reset(); rig.snap(); };
-const ui = new UI({ onStart: () => { rig.yawOff = 0.35; rig.idle = 99; }, onRestart: restart, onSettings: applySettings });
+const store = new Store();
+const score = new Score(board, rider, store);
+const restart = () => { rider.reset(); score.clear(); rig.snap(); };
+const play = (run) => { restart(); if (run) score.startRun(); else score.free(); rig.yawOff = 0.35; rig.idle = 99; };
+const ui = new UI({ score, store, onPlay: play, onHome: () => { restart(); score.free(); }, onRestart: restart, onSettings: applySettings });
+score.onGoal = (g) => ui.goalToast(g);
+score.onBank = ({ points, names }) => { if (points >= 500) store.add('line', points, names.slice(0, 6).join(', ')); };
+score.onRunEnd = (r) => ui.showResult(r, store.add('run', r.points, `Beste linje ${r.bestLine.toLocaleString('nb-NO')}`));
 pad.onStart = () => ui.toggle();
 pad.onBack = restart;
 pad.onConnect = (name) => ui.showPadToast(name);
@@ -157,15 +167,7 @@ function readInput() {
 const deg = THREE.MathUtils.radToDeg;
 function hudState(fps, physMs) {
   const s = { speed: board.speed(), air: rider.state === 'air' ? rider.airTime : 0, fakie: rider.state === 'riding' && board.fakie,
-    busy: rider.state === 'air' || !!board.manual || !!board.grind, fallen: rider.state === 'bailed' };
-  if (rider.statusTime > 0 && rider.status) {
-    const bad = rider.status.startsWith('FALL');
-    // "Kickflip!  0.45 s" = nytt triks. "50-50  2.1 s" (uten !) = grind/manual som er ferdig, med varighet
-    const [name, dur] = rider.status.replace(/^FALL:\s*/, '').split('  ');
-    const text = name.replace('!', '');
-    s.toast = { text: text.charAt(0).toUpperCase() + text.slice(1), bad, time: rider.statusTime,
-      done: !bad && !name.includes('!') && dur ? dur.replace('.', ',') : '' };
-  }
+};
   if (rider.state === 'air' && rider.trick && rider.trick.kind !== 'ollie') {
     s.rotation = [['Flip', rider.rollAcc], ['Shove', rider.yawAcc]].filter(([, a]) => Math.abs(a) > 0.35).map(([n, a]) => `${n} ${Math.abs(deg(a)).toFixed(0)}°`).join('   ');
   } else if (rider.state === 'air' && Math.abs(rider.spinAcc ?? 0) > 0.3) s.rotation = `Spinn ${Math.abs(deg(rider.spinAcc)).toFixed(0)}°`;
@@ -199,6 +201,7 @@ function hudState(fps, physMs) {
 const STEP = 1 / PHYSICS.stepHz;
 function stepPhysics(input = readInput()) {
   rider.update(STEP, input);
+  score.step(STEP);
   board.update(STEP, input);
   world.step();
   sound.step(STEP, input);
@@ -259,7 +262,7 @@ applySettings();
 
 // Testkrok: lar automatiske tester steppe simuleringen deterministisk
 window.__game = {
-  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park, sound, smoother, frame,
+  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park, sound, score, store, play, smoother, frame,
   spot(name, y = 0.2) { const s = park.spots[name]; return { x: s.x, y, z: s.z }; },
   step(n, input) {
     for (let i = 0; i < n; i++) stepPhysics({ throttle: 0, steer: 0, ollie: false, ...(input ?? readInput()) });

@@ -153,6 +153,15 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - Grindbar coping, flere grinds (crooked, smith, feeble) fra kontaktgeometri.
 - Replay/opptak for deling, poengsystem og utfordringer.
 
+## Poeng, runder og oppdrag
+
+`src/score.js` leser den målte rotasjonen, lufttiden og grind-/manualtiden, og påvirker aldri fysikken.
+
+- **Linje:** triks etter hverandre uten fall. Poengene ganges med antall *ulike* triks. Samme triks igjen gir mindre. Ruller du 2,5 sekunder uten nytt triks er linja i havn; faller du, mister du den.
+- **Runde på 2 minutter:** samle så mange poeng du kan. En linje som er i gang når tiden er ute, får fullføres.
+- **Oppdrag:** 11 stykker. `tests/score.py` spiller seg gjennom dem for å vise at de er mulige.
+- **Toppliste:** lagres på enheten (`src/leaderboard.js`). En felles toppliste på nett kan kobles på samme sted.
+
 ## Lyd
 
 Ekte skateopptak fra Freesound (alle CC0, se [CREDITS](src/assets/sfx/CREDITS.md)), styrt av fysikken i `src/sound.js`: rulling følger farten, landinger følger hvor brått brettet endrer fart, og hjulene klikker når akslene krysser skjøtene i betongen. Volumet justeres i innstillingene.
@@ -173,6 +182,8 @@ npm run build && npm run kit
 | `src/assets/park-kit.glb` | Modellene som spillet laster |
 | `assets/unreal/park-kit.fbx` | Samme modeller for en Unreal-versjon |
 | `src/assets/props.glb` | Trær, busker, møbler, lysmaster og paviljong laget i Meshy, pakket av `tools/blender/pack_props.py` |
+| `src/assets/skater.glb` | Rytteren (Meshy), vektet til de fysiske kroppsdelene av `tools/blender/rig_skater.py` |
+| `assets/unreal/skater.fbx` | Rytteren med skjelett for Unreal |
 | `assets/unreal/props.fbx` | De samme modellene for Unreal |
 | `assets/meshy/tasks.json` | Oppgave-ID-ene i Meshy (originalene i full oppløsning) |
 

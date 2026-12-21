@@ -6,6 +6,7 @@
 // Rytterens lokale ramme: x = langs brettet (nese), y = opp, z = mot tærne (rytteren står sidelengs).
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Skin } from './skin.js';
 import { GROUPS, groups } from './config.js';
 
 // Kroppsmål (m) og masse (kg) – totalt ~72 kg, ~1,75 m
@@ -112,7 +113,15 @@ export class Figure {
       scene.add(m);
       this.meshes[k] = m;
     }
+    this.skin = new Skin(scene);
+    this.travel = 1;       // fartsretning langs brettet: 1 = nesen først, -1 = halen først (fakie)
     this.lastWorld = null; // siste positur i verdenskoordinater (brukes når ragdollen lages)
+  }
+
+  // Bytt kapslene mot den ferdige figuren når modellen er lastet
+  useModel(mesh) {
+    this.skin.attach(mesh);
+    for (const m of Object.values(this.meshes)) m.visible = false;
   }
 
   // Plasser figuren: positur (lokal) * ramme (posisjon + rotasjon i verden)
@@ -123,6 +132,7 @@ export class Figure {
     }
     this.lastWorld = W;
     for (const [k, [a, b]] of Object.entries(W)) this.setSegment(this.meshes[k], a, b, k === 'head');
+    this.skin.pose(W, quat, this.travel);
   }
 
   setSegment(mesh, a, b, isBall) {
@@ -170,8 +180,26 @@ export class Figure {
       if (type === 'knee' && j.setLimits) j.setLimits(-2.4, 0.05);
       joints.push(j);
     }
+    this.skin.grab(bodies);
     this.ragdoll = { bodies, joints };
     return bodies;
+  }
+
+  // Myke grenser: uten dem kan ragdollen brette seg helt sammen i hofta og nakken.
+  // [del1, del2, minste og største vinkel mellom delenes lengderetninger]
+  limitRagdoll(dt) {
+    const B = this.ragdoll.bodies, dir = (k) => { const r = B[k].body.rotation(); return new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)); };
+    for (const [k1, k2, lo, hi] of [['torso', 'thighL', 1.2, 3.2], ['torso', 'thighR', 1.2, 3.2], ['thighL', 'thighR', 0, 1.3]]) {
+      const a = dir(k1), b = dir(k2), ang = a.angleTo(b), over = ang < lo ? ang - lo : ang > hi ? ang - hi : 0;
+      if (!over) continue;
+      const axis = a.cross(b); if (axis.lengthSq() < 1e-6) continue; axis.normalize();
+      const w1 = B[k1].body.angvel(), w2 = B[k2].body.angvel(), rate = (w2.x - w1.x) * axis.x + (w2.y - w1.y) * axis.y + (w2.z - w1.z) * axis.z;
+      const j = axis.multiplyScalar(THREE.MathUtils.clamp(-over * 160 - rate * 5, -90, 90) * dt);
+      B[k2].body.applyTorqueImpulse(j, true); B[k1].body.applyTorqueImpulse(j.clone().negate(), true);
+    }
+    // Hodet er en kule uten lengderetning: hold det over nakken i stedet
+    const t = B.torso.body, h = B.head.body, up = dir('torso'), n = new THREE.Vector3().subVectors(h.translation(), t.translation()).normalize(), ang = up.angleTo(n);
+    if (ang > 0.35) { const f = up.addScaledVector(n, -up.dot(n)).normalize().multiplyScalar(Math.min(250, 600 * (ang - 0.35)) * dt); h.applyImpulse(f, true); t.applyImpulse(f.clone().negate(), true); }
   }
 
   removeRagdoll() {
@@ -189,6 +217,7 @@ export class Figure {
       m.position.set(t.x, t.y, t.z);
       m.quaternion.set(r.x, r.y, r.z, r.w);
     }
+    this.skin.follow();
   }
 
   // Tyngdepunkt for ragdollen (til kamera osv.)
