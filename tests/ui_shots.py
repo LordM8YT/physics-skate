@@ -1,0 +1,31 @@
+"""Skjermbilder: startmeny, spill (park), bowl, debug, innstillinger, mobil."""
+import sys, time
+from playwright.sync_api import sync_playwright
+url, out = sys.argv[1], sys.argv[2]; errors = []
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+    pg = b.new_page(viewport={"width": 1100, "height": 640})
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    pg.goto(url); pg.wait_for_function("window.__game"); time.sleep(2.5)
+    pg.screenshot(path=f"{out}/ui_1_start.png")
+    pg.click("#o-start >> text=Start"); time.sleep(0.3)
+    pg.evaluate("() => { const g=window.__game; g.step(120); g.step(150,{throttle:1}); g.render(60); }")
+    pg.screenshot(path=f"{out}/ui_2_ride.png")
+    pg.evaluate("() => { const g=window.__game; g.rider.reset(); g.board.reset({x:-14,y:0.2,z:26}, Math.PI); g.step(60); g.board.body.setLinvel({x:-4,y:0,z:0},true); g.rider.balance.reset(); g.step(90); g.render(80); }")
+    pg.screenshot(path=f"{out}/ui_3_bowl.png")
+    pg.evaluate("() => { const g=window.__game; g.settings.debug=true; g.applySettings(); g.rider.reset(); g.step(120); g.step(100,{throttle:1}); g.step(20,{ollie:true}); g.step(1,{ollie:true,flick:{x:-0.6,y:0.8,power:0.7}}); g.step(18); g.render(30); }")
+    pg.screenshot(path=f"{out}/ui_4_debug.png")
+    pg.evaluate("() => { const g=window.__game; g.settings.debug=false; g.applySettings(); }")
+    pg.keyboard.press("Escape"); time.sleep(0.3); pg.click("#o-pause >> text=Innstillinger"); time.sleep(0.3)
+    pg.screenshot(path=f"{out}/ui_5_settings.png")
+    pg.click("#o-settings >> text=Ferdig"); pg.click("#o-pause >> text=Kontroller"); time.sleep(0.2); pg.click("#c-tabs >> text=Håndkontroll"); time.sleep(0.2)
+    pg.screenshot(path=f"{out}/ui_6_controls.png")
+    ctx = b.new_context(viewport={"width": 844, "height": 390}, device_scale_factor=3, is_mobile=True, has_touch=True)
+    m = ctx.new_page(); m.on("pageerror", lambda e: errors.append(str(e)))
+    m.goto(url); m.wait_for_function("window.__game"); time.sleep(2)
+    m.tap("#o-start >> text=Start"); time.sleep(0.3)
+    m.evaluate("() => { const g=window.__game; g.step(120); g.step(150,{throttle:1}); g.step(30,{steer:1}); g.render(40); }")
+    m.screenshot(path=f"{out}/ui_7_mobile.png")
+    print("errors", errors)
+    b.close()
