@@ -72,6 +72,7 @@ body.inmenu :is(.hud,.topbtns,.rotate,.firsthint,.tc-push,.tc-hint,.tc-fhint){vi
 .run b{font-size:32px;font-weight:850;font-stretch:110%;letter-spacing:-.02em;line-height:1}.run span{font-weight:750;font-size:20px;color:var(--curb)}
 .run.low{background:var(--fall)}.run.low span{color:#fff}
 .count{font-weight:600;font-size:.72em;margin-left:.4em}
+.where{margin:0 0 6px}
 .goals,.ranks{list-style:none;margin:0;padding:0}
 .goals li{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-weight:650}
 .goals .done{color:var(--soft)}.goals .done span{color:var(--tar);font-weight:850}
@@ -168,9 +169,11 @@ const ICON = {
 };
 const COARSE = matchMedia('(pointer: coarse)');
 
+const pretty = (r) => ({ ...r, detail: r.detail.replace(/\d{4,}/g, (n) => fmt(+n)) });
+
 export class UI {
-  constructor({ score, store, onPlay, onHome, onRestart, onSettings }) {
-    Object.assign(this, { score, store, onPlay, onHome, onRestart, onSettings });
+  constructor({ score, store, online, onPlay, onHome, onRestart, onSettings }) {
+    Object.assign(this, { score, store, online, onPlay, onHome, onRestart, onSettings });
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.root = Object.assign(document.createElement('div'), { className: 'ui' });
     document.body.appendChild(this.root);
@@ -213,9 +216,9 @@ export class UI {
     const back = (t) => `<div class="actions"><button class="act main" data-a="back">${t}</button></div>`;
     const goals = this.el(`<div class="overlay" id="o-goals"><div class="sheet wide"><h2>Oppdrag</h2><div class="scroll"><ul class="goals" id="g-list"></ul></div>${back('Tilbake')}</div></div>`);
     const board = this.el(`<div class="overlay" id="o-board"><div class="sheet wide"><h2>Toppliste</h2><div class="tabs" id="b-tabs"><button class="tab" data-list="run">Runder</button><button class="tab" data-list="line">Beste linjer</button></div>
-      <div class="scroll"><ol class="ranks" id="b-list"></ol></div>${back('Tilbake')}</div></div>`);
+      <p class="note where" id="b-where"></p><div class="scroll"><ol class="ranks" id="b-list"></ol></div>${back('Tilbake')}</div></div>`);
     const result = this.el(`<div class="overlay" id="o-result"><div class="sheet wide"><h2 id="r-head"></h2><p class="big" id="r-points"></p><p class="note" id="r-note"></p>
-      <label class="name" id="r-name"><span>Navnet ditt på topplista</span><input type="text" maxlength="14" autocomplete="off" spellcheck="false" id="r-input"></label>
+      <label class="name" id="r-name"><span>Navnet ditt, vises for alle</span><input type="text" maxlength="14" autocomplete="off" spellcheck="false" id="r-input"></label>
       <div class="scroll"><ol class="ranks" id="r-list"></ol></div>
       <div class="actions"><button class="act main" data-a="run">Ny runde</button><button class="act" data-a="home">Hovedmeny</button></div></div></div>`);
     const settings = this.el(`<div class="overlay" id="o-settings"><div class="sheet wide"><h2>Innstillinger</h2><div class="scroll" id="s-rows"></div>
@@ -241,7 +244,10 @@ export class UI {
       if (a === 'defaults') { resetSettings(); this.renderSettings(); this.onSettings(); }
     });
     board.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => this.renderBoard(b.dataset.list)));
-    result.querySelector('#r-input').addEventListener('input', (e) => { this.store.rename(this.resultRow, e.target.value); this.renderRanks('#r-list', 'run', this.resultRow); });
+    result.querySelector('#r-input').addEventListener('input', (e) => { this.store.rename(this.resultRow, e.target.value);
+      if (!this.global) { this.renderRanks('#r-list', 'run', this.resultRow); return; }
+      this.online.rename().then((n) => n !== null && this.renderGlobal('#r-list', 'run'));
+    });
     // Bare ett punkt er markert om gangen, også når musa tar over for tastaturet
     this.root.addEventListener('pointermove', (e) => {
       const b = e.pointerType === 'mouse' && e.target.closest('.item');
@@ -313,20 +319,34 @@ export class UI {
     this.toast(left ? `Oppdrag klart: ${g.text}` : `Alle oppdrag klart! Siste: ${g.text}`, 4000);
   }
   // Navn skrives av spillere: alltid textContent, aldri HTML
-  renderRanks(sel, kind, mine) {
-    const rows = this.store.list(kind), ol = this.root.querySelector(sel);
+  renderRanks(sel, kind, mine, rows = this.store.list(kind)) {
+    const ol = this.root.querySelector(sel);
     if (!rows.length) { ol.replaceChildren(Object.assign(document.createElement('li'), { className: 'empty', textContent: kind === 'run' ? 'Ingen runder ennå. Kjør en runde på 2 minutter for å komme på lista.' : 'Ingen linjer ennå. Land flere triks etter hverandre for å komme på lista.' })); return; }
     ol.replaceChildren(...rows.map((r) => {
-      const li = document.createElement('li'); if (r === mine) li.className = 'mine';
+      const li = document.createElement('li'); if (r === mine || r.mine) li.className = 'mine';
+      if (r.place) li.style.counterSet = `r ${r.place}`;
       for (const [tag, text] of [['b', r.name], ['span', r.detail], ['strong', fmt(r.points)]]) li.append(Object.assign(document.createElement(tag), { textContent: text }));
       return li;
     }));
   }
-  renderBoard(kind) {
-    this.overlays.board.querySelectorAll('.tab').forEach((b) => { const on = b.dataset.list === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    this.renderRanks('#b-list', kind);
+  // Den felles lista. Svarer ikke nettet, vises lista på enheten i stedet
+  async renderGlobal(sel, kind) {
+    const rows = await this.online.top(kind).catch(() => null);
+    if (rows) this.renderRanks(sel, kind, null, rows.map(pretty));
+    return !!rows;
   }
-  showResult(r, placed) {
+  async renderBoard(kind) {
+    this.overlays.board.querySelectorAll('.tab').forEach((b) => { const on = b.dataset.list === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    this.boardKind = kind;
+    const where = this.overlays.board.querySelector('#b-where');
+    where.textContent = 'Henter topplista …';
+    this.overlays.board.querySelector('#b-list').replaceChildren();
+    const rows = await this.online.top(kind).catch(() => null);
+    if (this.boardKind !== kind) return;                  // spilleren rakk å bytte fane
+    if (rows) this.renderRanks('#b-list', kind, null, rows.map(pretty)); else this.renderRanks('#b-list', kind);
+    where.textContent = rows ? 'Alle spillere' : 'Får ikke kontakt med den felles lista. Dette er resultatene på denne enheten.';
+  }
+  showResult(r, placed, sent) {
     const $ = (id) => this.overlays.result.querySelector(id);
     this.resultRow = placed?.row ?? null;
     $('#r-head').textContent = placed?.place === 1 ? 'Ny rekord!' : 'Runden er over';
@@ -336,6 +356,17 @@ export class UI {
     $('#r-input').value = this.store.data.name;
     this.renderRanks('#r-list', 'run', this.resultRow);
     this.show('result');
+    this.global = false;
+    const id = (this.resultId = {});
+    sent?.then(async (s) => {
+      if (!s || id !== this.resultId) return;
+      this.global = true;
+      $('#r-name').hidden = false;
+      const best = s.best > r.points ? ` Rekorden din er ${fmt(s.best)}.` : '';
+      $('#r-note').textContent = `Beste linje ga ${fmt(r.bestLine)}.${best} Du er nummer ${s.place} av alle spillere.`;
+      $('#r-head').textContent = s.place === 1 && !best ? 'Du leder topplista!' : best ? 'Runden er over' : 'Ny personlig rekord!';
+      await this.renderGlobal('#r-list', 'run');
+    });
     $('[data-a=run]').focus({ preventScroll: true });
   }
 

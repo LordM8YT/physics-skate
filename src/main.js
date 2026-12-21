@@ -14,6 +14,7 @@ import { createGamepad } from './gamepad.js';
 import { bytes } from './bytes.js';
 import { Score } from './score.js';
 import { Store } from './leaderboard.js';
+import { Online } from './online.js';
 import { Sound } from './sound.js';
 import { Smoother } from './smooth.js';
 import { CameraRig } from './camera.js';
@@ -124,13 +125,14 @@ function applySettings() {
 }
 
 const store = new Store();
+const online = new Online(store);
 const score = new Score(board, rider, store);
 const restart = () => { rider.reset(); score.clear(); rig.snap(); };
-const play = (run) => { restart(); if (run) score.startRun(); else score.free(); rig.yawOff = 0.35; rig.idle = 99; };
-const ui = new UI({ score, store, onPlay: play, onHome: () => { restart(); score.free(); }, onRestart: restart, onSettings: applySettings });
+const play = (run) => { restart(); if (run) { score.startRun(); online.startRun(); } else score.free(); rig.yawOff = 0.35; rig.idle = 99; };
+const ui = new UI({ score, store, online, onPlay: play, onHome: () => { restart(); score.free(); }, onRestart: restart, onSettings: applySettings });
 score.onGoal = (g) => ui.goalToast(g);
-score.onBank = ({ points, names }) => { if (points >= 500) store.add('line', points, names.slice(0, 6).join(', ')); };
-score.onRunEnd = (r) => ui.showResult(r, store.add('run', r.points, `Beste linje ${r.bestLine.toLocaleString('nb-NO')}`));
+score.onBank = ({ points, names }) => { if (points >= 500) store.add('line', points, names.slice(0, 6).join(', ')); online.submitLine(points, names); };
+score.onRunEnd = (r) => ui.showResult(r, store.add('run', r.points, `Beste linje ${r.bestLine.toLocaleString('nb-NO')}`), online.submitRun(r.points, r.bestLine));
 pad.onStart = () => ui.toggle();
 pad.onBack = restart;
 pad.onConnect = (name) => ui.showPadToast(name);
@@ -262,7 +264,7 @@ applySettings();
 
 // Testkrok: lar automatiske tester steppe simuleringen deterministisk
 window.__game = {
-  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park, sound, score, store, play, smoother, frame,
+  world, board, rider, keys, debug, config: CONFIG, settings: SETTINGS, ui, pad, rig, applySettings, renderer, park, sound, score, store, online, play, smoother, frame,
   spot(name, y = 0.2) { const s = park.spots[name]; return { x: s.x, y, z: s.z }; },
   step(n, input) {
     for (let i = 0; i < n; i++) stepPhysics({ throttle: 0, steer: 0, ollie: false, ...(input ?? readInput()) });

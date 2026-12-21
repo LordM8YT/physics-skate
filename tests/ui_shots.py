@@ -7,8 +7,8 @@ with sync_playwright() as p:
     def page(w, h, touch=False):
         ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
-        pg.goto(url + "?paused" + ("&touch" if touch else "")); pg.wait_for_function("window.__game")
+        pg.on("console", lambda m: m.type == "error" and "ERR_FAILED" not in m.text and errors.append(m.text))
+        pg.route("**/rest/v1/rpc/**", lambda r: r.abort()); pg.goto(url + "?paused" + ("&touch" if touch else "")); pg.wait_for_function("window.__game")
         pg.evaluate("() => window.__game.park.kitLoaded"); pg.evaluate("() => window.__game.step(90, {})")
         return pg
     def shot(pg, name):

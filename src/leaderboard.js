@@ -1,13 +1,18 @@
 // Toppliste og oppdrag. Lagres i nettleseren på denne enheten.
-// Alt går gjennom denne klassen, så en felles toppliste på nett kan kobles på her uten å endre resten av spillet.
+// Den felles topplista på nett ligger i online.js; denne brukes i tillegg, og alene når man er uten nett.
 const KEY = 'physics-skate-scores-v1';
 const SIZE = 10;
+
+const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
 
 export class Store {
   constructor() {
     this.data = { name: '', run: [], line: [], goals: {} };
     try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && Array.isArray(raw.run) && Array.isArray(raw.line)) Object.assign(this.data, raw); } catch { /* start tom */ }
+    // Tilfeldig nøkkel som sier hvilke rader på den felles lista som er dine. Ingen konto, ingen persondata
+    if (!this.data.device) { this.data.device = uuid(); this.save(); }
   }
+  get device() { return this.data.device; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* huskes da bare til siden lukkes */ } }
   get name() { return this.data.name || 'Skater'; }
   list(kind) { return this.data[kind]; }

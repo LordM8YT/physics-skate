@@ -160,7 +160,9 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - **Linje:** triks etter hverandre uten fall. Poengene ganges med antall *ulike* triks. Samme triks igjen gir mindre. Ruller du 2,5 sekunder uten nytt triks er linja i havn; faller du, mister du den.
 - **Runde på 2 minutter:** samle så mange poeng du kan. En linje som er i gang når tiden er ute, får fullføres.
 - **Oppdrag:** 11 stykker. `tests/score.py` spiller seg gjennom dem for å vise at de er mulige.
-- **Toppliste:** lagres på enheten (`src/leaderboard.js`). En felles toppliste på nett kan kobles på samme sted.
+- **Toppliste:** felles for alle spillere, i Supabase (`src/online.js`, `supabase/migrations`). Uten nett brukes lista på enheten (`src/leaderboard.js`).
+
+Nettleseren når bare fire databasefunksjoner, aldri tabellene. Serveren tar tiden på hver runde, setter tak på poeng, begrenser antall forsøk og renser navn. Poengene regnes likevel ut i nettleseren, så en som vil jukse nok, får det til. Slett juks i tabellen `game.scores`. Spillerne har ingen konto, bare en tilfeldig nøkkel i nettleseren.
 
 ## Lyd
 

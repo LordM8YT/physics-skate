@@ -9,7 +9,23 @@ HELP = """() => { const g = window.__game, s = g.score; window.F = { kick: [-0.6
   g.goals = () => Object.keys(g.store.data.goals); }"""
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=swiftshader"]); pg = b.new_page(viewport={"width": 1100, "height": 640})
-    pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto(url + "?paused"); pg.wait_for_function("window.__game"); pg.evaluate(HELP)
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    # Falsk server med samme svar som supabase/migrations. Testene rører aldri den ekte topplista
+    import json, re
+    srv = {"up": True, "calls": [], "rows": [{"place": 1, "name": "Mia", "points": 90000, "detail": "Beste linje 12000", "mine": False}]}
+    def rpc(route):
+        fn = route.request.url.split("/")[-1]; a = json.loads(route.request.post_data or "{}") if route.request.method == "POST" else {}
+        if route.request.method == "OPTIONS": return route.fulfill(status=200, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*"})
+        srv["calls"].append((fn, a))
+        if not srv["up"]: return route.abort()
+        out = "11111111-1111-4111-8111-111111111111" if fn == "start_run" else srv["rows"] if fn == "top_scores" else a.get("p_name")
+        if fn == "submit_score":
+            assert re.fullmatch(r"[A-Za-z0-9 ,-]{0,90}", a["p_detail"]), a
+            if a["p_kind"] == "run": srv["rows"].append({"place": 2, "name": a["p_name"], "points": a["p_points"], "detail": a["p_detail"], "mine": True})
+            out = {"place": 2, "best": a["p_points"]}
+        if fn == "set_player_name": srv["rows"][-1]["name"] = a["p_name"]
+        route.fulfill(status=200, headers={"access-control-allow-origin": "*"}, content_type="application/json", body=json.dumps(out))
+    pg.add_init_script("window.__fakeServer = true"); pg.route("**/rest/v1/rpc/**", rpc); pg.goto(url + "?paused"); pg.wait_for_function("window.__game"); pg.evaluate(HELP)
     J = pg.evaluate
     def check(name, ok, info=""):
         print(f"{'ok  ' if ok else 'FEIL'} {name} {info}")
@@ -38,7 +54,15 @@ with sync_playwright() as p:
       while (g.score.mode === 'run' && n < 40) { n++; g.go(-22, 0, 0, 5); for (const k of ['kick', 'heel', 'shove', 'ollie']) { g.tr(k); g.step(20, {throttle: 1}); } g.step(320, {}); if (!g.score.time) g.step(600, {}); }
       return [t0, g.ui.open, g.store.data.run.length, g.store.data.run[0]?.points, n]; }""")
     check("runden varer 2 min og ender på resultatskjermen", r[0] == 120 and r[1] == "result" and r[2] == 1 and r[3] > 0, r)
-    pg.fill("#r-input", "<b>Patrick</b>"); check("navn lagres som ren tekst", J("window.__game.store.data.run[0].name") == "<b>Patrick</b>" and pg.inner_text("#r-list li b") == "<b>Patrick</b>")
+    pg.wait_for_timeout(400); subs = [a for f, a in srv["calls"] if f == "submit_score" and a["p_kind"] == "run"]
+    check("runden sendes én gang, med serverens runde-id", len(subs) == 1 and subs[0]["p_run"].startswith("1111") and subs[0]["p_points"] == r[3])
+    check("felles plassering vises", "nummer 2 av alle" in pg.inner_text("#r-note") and pg.inner_text("#r-list li.mine strong") != "", pg.inner_text("#r-note"))
+    check("linjer: bare nye rekorder sendes", (lambda l: l == sorted(set(l)))([a["p_points"] for f, a in srv["calls"] if f == "submit_score" and a["p_kind"] == "line"]))
+    pg.fill("#r-input", "<b>Patrick</b>"); pg.wait_for_timeout(1300); check("navn vises som ren tekst", pg.inner_text("#r-list li.mine b") == "<b>Patrick</b>" and pg.locator("#r-list b b").count() == 0)
+    pg.screenshot(path=(sys.argv[2] + "/score_result.png") if len(sys.argv) > 2 else "/tmp/score_result.png")
+    J("() => { const g = window.__game; g.ui.show('start'); }"); pg.click("#o-start >> text=Toppliste"); pg.wait_for_timeout(300); check("felles liste", pg.inner_text("#b-where") == "Alle spillere" and "Mia" in pg.inner_text("#b-list"))
+    srv["up"] = False; pg.click("#b-tabs >> text=Beste linjer"); pg.click("#b-tabs >> text=Runder"); pg.wait_for_timeout(400); check("uten nett: lista på enheten", "denne enheten" in pg.inner_text("#b-where") and "Patrick" in pg.inner_text("#b-list"))
+    J("() => window.__game.ui.show('result')"); pg.focus("#r-input")
     pg.keyboard.press("r"); pg.keyboard.press("w"); check("bokstaver i navnefeltet styrer ikke spillet", J("window.__game.ui.open") == "result")
     pg.reload(); pg.wait_for_function("window.__game"); check("huskes etter ny innlasting", J("window.__game.store.data.run.length") == 1 and len(J("Object.keys(window.__game.store.data.goals)")) == 11)
     print("errors", errors); b.close()
