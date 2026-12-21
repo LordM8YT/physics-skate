@@ -1,31 +1,44 @@
-"""Skjermbilder: startmeny, spill (park), bowl, debug, innstillinger, mobil."""
+"""Skjermbilder og enkle sjekker av menyer og HUD (PC, mobil liggende og stående)."""
 import sys, time
 from playwright.sync_api import sync_playwright
 url, out = sys.argv[1], sys.argv[2]; errors = []
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
-    pg = b.new_page(viewport={"width": 1100, "height": 640})
-    pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    pg.goto(url); pg.wait_for_function("window.__game"); time.sleep(2.5)
-    pg.screenshot(path=f"{out}/ui_1_start.png")
-    pg.click("#o-start >> text=Start"); time.sleep(0.3)
-    pg.evaluate("() => { const g=window.__game; g.step(120); g.step(150,{throttle:1}); g.render(60); }")
-    pg.screenshot(path=f"{out}/ui_2_ride.png")
-    pg.evaluate("() => { const g=window.__game; g.rider.reset(); g.board.reset({x:-14,y:0.2,z:26}, Math.PI); g.step(60); g.board.body.setLinvel({x:-4,y:0,z:0},true); g.rider.balance.reset(); g.step(90); g.render(80); }")
-    pg.screenshot(path=f"{out}/ui_3_bowl.png")
-    pg.evaluate("() => { const g=window.__game; g.settings.debug=true; g.applySettings(); g.rider.reset(); g.step(120); g.step(100,{throttle:1}); g.step(20,{ollie:true}); g.step(1,{ollie:true,flick:{x:-0.6,y:0.8,power:0.7}}); g.step(18); g.render(30); }")
-    pg.screenshot(path=f"{out}/ui_4_debug.png")
-    pg.evaluate("() => { const g=window.__game; g.settings.debug=false; g.applySettings(); }")
-    pg.keyboard.press("Escape"); time.sleep(0.3); pg.click("#o-pause >> text=Innstillinger"); time.sleep(0.3)
-    pg.screenshot(path=f"{out}/ui_5_settings.png")
-    pg.click("#o-settings >> text=Ferdig"); pg.click("#o-pause >> text=Kontroller"); time.sleep(0.2); pg.click("#c-tabs >> text=Håndkontroll"); time.sleep(0.2)
-    pg.screenshot(path=f"{out}/ui_6_controls.png")
-    ctx = b.new_context(viewport={"width": 844, "height": 390}, device_scale_factor=3, is_mobile=True, has_touch=True)
-    m = ctx.new_page(); m.on("pageerror", lambda e: errors.append(str(e)))
-    m.goto(url); m.wait_for_function("window.__game"); time.sleep(2)
-    m.tap("#o-start >> text=Start"); time.sleep(0.3)
-    m.evaluate("() => { const g=window.__game; g.step(120); g.step(150,{throttle:1}); g.step(30,{steer:1}); g.render(40); }")
-    m.screenshot(path=f"{out}/ui_7_mobile.png")
-    print("errors", errors)
-    b.close()
+    b = p.chromium.launch(args=["--use-gl=swiftshader"])
+    def page(w, h, touch=False):
+        ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch)
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        pg.goto(url + "?paused" + ("&touch" if touch else "")); pg.wait_for_function("window.__game")
+        pg.evaluate("() => window.__game.park.kitLoaded"); pg.evaluate("() => window.__game.step(90, {})")
+        return pg
+    def shot(pg, name):
+        pg.evaluate("() => { for (let i = 0; i < 6; i++) window.__game.render(1); }"); time.sleep(0.3)
+        pg.screenshot(path=f"{out}/ui_{name}.png")
+        cut = pg.evaluate("""() => [...document.querySelectorAll('.overlay.on button,.hud .speed,.line.on > *')].filter((e) => {
+            if (e.closest('.scroll')) return false; const r = e.getBoundingClientRect();
+            return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map((e) => e.textContent)""")
+        if cut: errors.append(f"{name}: utenfor skjermen: {cut}")
+    def check(name, got, want):
+        print(name, got)
+        if got != want: errors.append(f"{name}: {got} != {want}")
+    LINE = "() => { const u = window.__game.ui; u.line = []; u.pushTrick({text:'Kickflip'}); u.pushTrick({text:'50-50'}); u.pushTrick({text:'50-50', done:'2,1 s'}); u.pushTrick({text:'Pop shove-it'}); }"
+    OPEN = "window.__game.ui.open"
+    pg = page(1100, 640)
+    pg.evaluate("() => window.__game.ui.show('start')"); shot(pg, "1_start")
+    pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown"); pg.keyboard.press("Enter"); check("piltaster + Enter", pg.evaluate(OPEN), "settings")
+    v0 = pg.evaluate("window.__game.settings.assist"); pg.keyboard.press("ArrowRight")
+    check("pil høyre justerer", pg.evaluate("window.__game.settings.assist") > v0, True)
+    shot(pg, "5_settings")
+    pg.keyboard.press("Escape"); check("Esc fra innstillinger", pg.evaluate(OPEN), "start")
+    pg.click("#o-start >> text=Kontroller"); pg.click("#c-tabs >> text=Håndkontroll"); shot(pg, "6_controls")
+    pg.click("#o-controls >> text=Tilbake"); pg.click("#o-start >> text=Start"); check("Start", pg.evaluate(OPEN), None)
+    pg.evaluate("() => window.__game.step(150, {throttle:1})"); shot(pg, "2_ride")
+    pg.evaluate(LINE); shot(pg, "3_line")
+    check("trikslinje", pg.evaluate("window.__game.ui.line.join(' + ')"), "Kickflip + 50-50 2,1 s + Pop shove-it")
+    pg.evaluate("() => window.__game.ui.pushTrick({text:'Mistet balansen', bad:true})"); shot(pg, "4_fall")
+    pg.keyboard.press("Escape"); check("Esc i spill", pg.evaluate(OPEN), "pause"); shot(pg, "7_pause")
+    m = page(844, 390, True); shot(m, "8_mhint"); m.evaluate(LINE); shot(m, "9_mline")
+    m.evaluate("() => window.__game.ui.show('start')"); shot(m, "10_mstart")
+    m.tap("#o-start >> text=Innstillinger"); shot(m, "11_mset")
+    q = page(390, 844, True); shot(q, "12_pplay"); q.evaluate("() => window.__game.ui.show('start')"); shot(q, "13_pstart")
+    print("errors", errors); b.close()

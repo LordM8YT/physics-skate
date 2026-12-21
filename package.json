@@ -1,7 +1,7 @@
 {
   "name": "physics-skate",
   "version": "0.1.0",
-  "description": "Fysikkdrevet skateboard-prototype i nettleseren (Three.js + Rapier). Ingen animasjoner \u2013 bare fysikk.",
+  "description": "Fysikkdrevet skateboard-prototype i nettleseren (Three.js + Rapier). Ingen animasjoner – bare fysikk.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/archivo": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

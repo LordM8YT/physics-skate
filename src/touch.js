@@ -22,15 +22,18 @@ export function createTouchControls(flick) {
     .tc-cam{position:fixed;left:0;top:0;width:100%;height:38%;touch-action:none;z-index:4}
     @media (max-height:420px){.tc-push{width:80px!important;height:80px!important}.tc-ollie{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 92px)!important}}
     .tc-flick{position:fixed;right:0;bottom:0;width:50%;height:62%;touch-action:none;z-index:5}
-    .tc-fhint{position:fixed;right:150px;bottom:20px;color:rgba(255,255,255,.7);font:12px system-ui;pointer-events:none;z-index:6;text-align:right}
+    .tc-fhint{position:fixed;right:calc(max(24px,env(safe-area-inset-right)) + 146px);bottom:max(20px,env(safe-area-inset-bottom));color:#fff;background:rgba(27,34,48,.72);padding:10px 14px;
+      font:650 13px/1.35 "Archivo Variable",system-ui;pointer-events:none;z-index:6;display:grid;grid-template-columns:repeat(3,auto);gap:6px 14px;text-align:center}
+    .tc-fhint b{grid-column:1/4;color:#f2c230}
+    @media (orientation:portrait){.tc-fhint{right:16px;bottom:270px}}
     .tc-base,.tc-knob{position:fixed;border-radius:50%;pointer-events:none;z-index:6;display:none;transform:translate(-50%,-50%)}
-    .tc-base{width:${TOUCH.stickRadius * 2}px;height:${TOUCH.stickRadius * 2}px;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.15)}
-    .tc-knob{width:56px;height:56px;background:rgba(255,255,255,.55)}
+    .tc-base{width:${TOUCH.stickRadius * 2}px;height:${TOUCH.stickRadius * 2}px;border:3px solid rgba(255,255,255,.75);background:rgba(27,34,48,.3)}
+    .tc-knob{width:56px;height:56px;background:#f2c230}
     .tc-push{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;
-      border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.3);color:#fff;font:600 16px system-ui;z-index:6;touch-action:none;user-select:none;-webkit-user-select:none}
+      border:0;background:rgba(27,34,48,.72);color:#fff;font:800 17px "Archivo Variable",system-ui;z-index:6;touch-action:none;user-select:none;-webkit-user-select:none}
     .tc-ollie{bottom:calc(max(28px,env(safe-area-inset-bottom)) + 112px);right:calc(max(24px,env(safe-area-inset-right)) + 40px)}
-    .tc-push.on{background:rgba(255,255,255,.35)}
-    .tc-hint{position:fixed;left:12px;bottom:12px;color:rgba(255,255,255,.7);font:12px system-ui;pointer-events:none;z-index:6}
+    .tc-push.on{background:#f2c230;color:#1b2230}
+    .tc-hint{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));color:#fff;background:rgba(27,34,48,.72);padding:10px 14px;font:650 13px/1.5 "Archivo Variable",system-ui;pointer-events:none;z-index:6}
     .tc-push,.tc-hint,.tc-fhint{-webkit-touch-callout:none}
     #help{display:none}`;
   document.head.appendChild(css);
@@ -38,13 +41,13 @@ export function createTouchControls(flick) {
   const zone = Object.assign(document.createElement('div'), { className: 'tc-zone' });
   const base = Object.assign(document.createElement('div'), { className: 'tc-base' });
   const knob = Object.assign(document.createElement('div'), { className: 'tc-knob' });
-  const push = Object.assign(document.createElement('button'), { className: 'tc-push', textContent: 'DYTT' });
-  const hint = Object.assign(document.createElement('div'), { className: 'tc-hint', textContent: 'Dra her: ← → len deg · ↑ dytt · ↓ brems' });
-  const ollie = Object.assign(document.createElement('button'), { className: 'tc-push tc-ollie', textContent: 'OLLIE' });
+  const push = Object.assign(document.createElement('button'), { className: 'tc-push', textContent: 'Dytt' });
+  const hint = Object.assign(document.createElement('div'), { className: 'tc-hint', innerHTML: '<b style="color:#f2c230">Dra her for å styre</b><br>Sidelengs: sving<br>Opp: dytt<br>Ned: brems' });
+  const ollie = Object.assign(document.createElement('button'), { className: 'tc-push tc-ollie', textContent: 'Ollie' });
   // Høyre side: sveip for triks (hold = huk, sveip = pop + triks)
   const fzone = Object.assign(document.createElement('div'), { className: 'tc-flick' });
   const fhint = Object.assign(document.createElement('div'), { className: 'tc-fhint',
-    innerHTML: 'Sveip her:<br>↑ ollie · ↖ kickflip · ↗ heelflip<br>← → shove-it · ↓ manual · ↙ nose manual<br>Stikke ↑↓ = balanse i manual' });
+    innerHTML: '<b>Sveip her for triks</b><span>↖<br>Kickflip</span><span>↑<br>Ollie</span><span>↗<br>Heelflip</span><span>↙<br>Nose manual</span><span>↓<br>Manual</span><span>← →<br>Shove-it</span>' });
   if (flick) flick.attach(fzone);
   const cam = Object.assign(document.createElement('div'), { className: 'tc-cam' });
   state.cameraZone = cam;

@@ -77,6 +77,7 @@ export function createGamepad(flick) {
     st.camYaw = (b(BTN.LEFT) ? 1 : 0) - (b(BTN.RIGHT) ? 1 : 0);
     st.camZoom = (b(BTN.DOWN) ? 1 : 0) - (b(BTN.UP) ? 1 : 0);
     // Menynavigasjon
+    st.menuLeft = pressed(BTN.LEFT); st.menuRight = pressed(BTN.RIGHT);
     st.menuUp = pressed(BTN.UP); st.menuDown = pressed(BTN.DOWN); st.menuOk = pressed(BTN.A); st.menuBack = pressed(BTN.B);
     for (let i = 0; i < prev.length; i++) prev[i] = b(i);
   };

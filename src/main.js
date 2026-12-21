@@ -105,7 +105,7 @@ function applySettings() {
 }
 
 const restart = () => { rider.reset(); rig.snap(); };
-const ui = new UI({ onStart: () => {}, onRestart: restart, onSettings: applySettings });
+const ui = new UI({ onStart: () => { rig.yawOff = 0.35; rig.idle = 99; }, onRestart: restart, onSettings: applySettings });
 pad.onStart = () => ui.toggle();
 pad.onBack = restart;
 pad.onConnect = (name) => ui.showPadToast(name);
@@ -141,25 +141,30 @@ function readInput() {
 // --- HUD-data ---
 const deg = THREE.MathUtils.radToDeg;
 function hudState(fps, physMs) {
-  const s = { speed: board.speed(), air: rider.state === 'air' ? rider.airTime : 0 };
+  const s = { speed: board.speed(), air: rider.state === 'air' ? rider.airTime : 0, fakie: rider.state === 'riding' && board.fakie,
+    busy: rider.state === 'air' || !!board.manual || !!board.grind, fallen: rider.state === 'bailed' };
   if (rider.statusTime > 0 && rider.status) {
     const bad = rider.status.startsWith('FALL');
-    s.toast = { text: bad ? rider.status.replace('FALL:', 'FALL ·') : rider.status.replace('!', ''), bad };
+    // "Kickflip!  0.45 s" = nytt triks. "50-50  2.1 s" (uten !) = grind/manual som er ferdig, med varighet
+    const [name, dur] = rider.status.replace(/^FALL:\s*/, '').split('  ');
+    const text = name.replace('!', '');
+    s.toast = { text: text.charAt(0).toUpperCase() + text.slice(1), bad, time: rider.statusTime,
+      done: !bad && !name.includes('!') && dur ? dur.replace('.', ',') : '' };
   }
   if (rider.state === 'air' && rider.trick && rider.trick.kind !== 'ollie') {
-    s.rotation = `flip ${deg(rider.rollAcc).toFixed(0)}° · shove ${deg(rider.yawAcc).toFixed(0)}°`;
-  } else if (rider.state === 'air' && Math.abs(rider.spinAcc ?? 0) > 0.3) s.rotation = `spinn ${deg(rider.spinAcc).toFixed(0)}°`;
+    s.rotation = [['Flip', rider.rollAcc], ['Shove', rider.yawAcc]].filter(([, a]) => Math.abs(a) > 0.35).map(([n, a]) => `${n} ${Math.abs(deg(a)).toFixed(0)}°`).join('   ');
+  } else if (rider.state === 'air' && Math.abs(rider.spinAcc ?? 0) > 0.3) s.rotation = `Spinn ${Math.abs(deg(rider.spinAcc)).toFixed(0)}°`;
   if (board.manual) {
     const max = MANUAL.maxLift, t = MANUAL.targetLift;
-    s.balance = { label: `${board.manual < 0 ? 'MANUAL' : 'NOSE MANUAL'} ${board.manualTime.toFixed(1)} s`,
+    s.balance = { active: true, label: `${board.manual < 0 ? 'Manual' : 'Nose manual'} ${board.manualTime.toFixed(1).replace('.', ',')} s`,
       pos: THREE.MathUtils.clamp(board.lift / max, 0, 1), zone: [(t - 4) / max, (t + 4) / max], danger: board.lift / max };
   } else if (board.grind) {
     const max = GRIND.maxTilt, tl = board.grindTilt ?? 0;
-    s.balance = { label: `${board.grind.type.toUpperCase()} ${board.grind.time.toFixed(1)} s`,
+    s.balance = { active: true, label: `${board.grind.type} ${board.grind.time.toFixed(1).replace('.', ',')} s`,
       pos: THREE.MathUtils.clamp(0.5 - tl / (2 * max), 0, 1), zone: [0.42, 0.58], danger: Math.abs(tl) / max };
   } else if (rider.state === 'riding') {
     const b = rider.balance, dev = b.dev ?? 0;
-    s.balance = { label: board.fakie ? 'Balanse · FAKIE' : 'Balanse', pos: THREE.MathUtils.clamp(0.5 + b.th.y / 1.2, 0, 1), zone: [0.4, 0.6], danger: dev / THREE.MathUtils.degToRad(45) };
+    s.balance = { label: 'Balanse', pos: THREE.MathUtils.clamp(0.5 + b.th.y / 1.2, 0, 1), zone: [0.4, 0.6], danger: dev / THREE.MathUtils.degToRad(45) };
   } else s.balance = { label: rider.state === 'air' ? 'I lufta' : 'Falt', pos: 0.5, zone: [0.4, 0.6], danger: 0 };
 
   if (SETTINGS.debug || SETTINGS.showFps) {
@@ -201,7 +206,18 @@ function frame(now) {
   render(dt);
   requestAnimationFrame(frame);
 }
+// Når en meny er åpen flyttes bildet så rytteren står i den ledige delen av skjermen
+const shift = { x: 0, y: 0 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function menuView(dt) {
+  if (ui.open === 'start' && !calm.matches) rig.rotate(0.1 * dt, 0);
+  const c = ui.covered(), k = calm.matches ? 1 : 1 - Math.exp(-9 * dt);
+  shift.x += (c.x - shift.x) * k; shift.y += (c.y - shift.y) * k;
+  if (shift.x + shift.y > 0.002) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * shift.x / 2, innerHeight * shift.y / 2, innerWidth, innerHeight);
+  else if (camera.view?.enabled) camera.clearViewOffset();
+}
 function render(dt = 1 / 60) {
+  menuView(dt);
   board.syncVisuals();
   rider.syncVisuals();
   rig.update(dt, board.body, pad);
@@ -234,4 +250,8 @@ window.__game = {
 
 document.getElementById('loading')?.remove();
 if (testMode) { ui.hide(); render(); }
-else { ui.show('start'); requestAnimationFrame(frame); }
+else {
+  for (let i = 0; i < 90; i++) stepPhysics({ throttle: 0, steer: 0, ollie: false, flick: null });   // la rytteren finne balansen bak menyen
+  ui.show('start');
+  requestAnimationFrame(frame);
+}

@@ -1,58 +1,99 @@
 // Meny, innstillinger, kontrollhjelp og HUD.
+import '@fontsource-variable/archivo/wdth.css';
 import { SETTINGS, saveSettings, resetSettings, DEFAULTS } from './settings.js';
 
 const CSS = `
-:root{--ink:#f4f1ea;--muted:#b9b4aa;--panel:rgba(18,18,22,.82);--line:rgba(255,255,255,.14);--accent:#ff7a1a;--ok:#5be37d;--bad:#ff5a5a}
+:root{--curb:#f2c230;--tar:#1b2230;--soft:#5a4705;--line:rgba(27,34,48,.22);--fall:#d8342b}
 .ui,.ui *{box-sizing:border-box}
-.ui{font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ui button{font:inherit;color:inherit;cursor:pointer}
-.ui button:focus-visible,.ui input:focus-visible,.ui select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.overlay{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at center,rgba(0,0,0,.35),rgba(0,0,0,.7))}
-.overlay.on{display:flex}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;width:min(560px,100%);max-height:100%;overflow:auto;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.title{font-family:"Bebas Neue",Impact,"Arial Black",sans-serif;font-size:clamp(52px,11vw,96px);line-height:.9;letter-spacing:.02em;margin:0;text-align:center}
-.title b{color:var(--accent);font-weight:inherit}
-.sub{font-family:"Bebas Neue",Impact,sans-serif;font-size:clamp(18px,3.6vw,26px);letter-spacing:.12em;color:var(--muted);text-align:center;margin:6px 0 22px}
-.menu{display:grid;gap:10px}
-.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:10px 16px;font-weight:600;font-size:16px;text-align:center}
-.btn:hover{background:rgba(255,255,255,.12)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0d02}
-.btn.primary:hover{filter:brightness(1.08)}
-.panel h2{margin:0 0 14px;font-family:"Bebas Neue",Impact,sans-serif;font-size:34px;letter-spacing:.04em;font-weight:400}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 48px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
-.row label{color:var(--ink)}
-.row output{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
-.row input[type=range]{width:100%;accent-color:var(--accent);height:28px}
-.row select{width:100%;min-height:36px;border-radius:8px;background:#222;color:var(--ink);border:1px solid var(--line);font-size:16px}
-.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);justify-self:start}
-.btnrow{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.btnrow .btn{flex:1}
-.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-.tab{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:40px}
-.tab.on{background:var(--ink);color:#111}
-.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
-.keys kbd{font:600 13px/1.6 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:6px;padding:1px 7px;white-space:nowrap}
-.hint{color:var(--muted);font-size:13px;margin-top:12px}
-/* HUD */
-.hud{position:fixed;inset:0;pointer-events:none;z-index:8}
-.hud .speed{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.hud .speed b{font-family:"Bebas Neue",Impact,sans-serif;font-size:44px;font-weight:400;line-height:1;font-variant-numeric:tabular-nums}
-.hud .speed span{font-size:13px;color:#e8e4dc;margin-left:4px}
-.hud .speed .air{font-size:13px;color:#e8e4dc}
-.hud .toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-family:"Bebas Neue",Impact,sans-serif;font-size:clamp(30px,6vw,54px);letter-spacing:.03em;text-shadow:0 2px 8px rgba(0,0,0,.6);transition:opacity .3s;white-space:nowrap}
-.hud .toast.ok{color:#fff}.hud .toast.bad{color:var(--bad)}
-.hud .rot{position:absolute;left:50%;top:calc(14% + 58px);transform:translateX(-50%);font:600 14px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
-.hud .bal{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(320px,46vw);text-align:center;font-size:12px;color:#eee;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-.hud .bar{position:relative;height:10px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);margin-top:4px;overflow:hidden}
-.hud .bar i{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;border-radius:5px;background:#fff}
-.hud .bar em{position:absolute;top:0;bottom:0;background:rgba(91,227,125,.35)}
-.hud .dbg{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font:12px/1.4 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:8px;white-space:pre;display:none}
-.topbtns{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;z-index:9}
-.round{width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.35);color:#fff;font-size:20px;display:grid;place-items:center}
-.padtoast{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;z-index:30;display:none}
-.rotate{position:fixed;left:50%;top:max(70px,env(safe-area-inset-top));transform:translateX(-50%);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:13px;z-index:9;display:none}
-@media (orientation:portrait) and (pointer:coarse){.rotate{display:block}}
-@media (pointer:coarse){.hud .bal{top:max(14px,env(safe-area-inset-top));bottom:auto;width:min(260px,40vw)}.hud .toast{top:24%}.hud .rot{top:calc(24% + 52px)}}
-@media (prefers-reduced-motion:reduce){.hud .toast{transition:none}}
+.ui{font:500 16px/1.45 "Archivo Variable",system-ui,sans-serif;color:var(--tar);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ui button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+/* Menyene er en malt flate langs kanten; parken er synlig ved siden av */
+.overlay{position:fixed;inset:0;z-index:20;display:none}
+.overlay.on{display:block}
+.sheet{position:absolute;left:0;top:0;bottom:0;width:min(46vw,600px);background:var(--curb);display:flex;flex-direction:column;justify-content:center;
+  padding:max(20px,env(safe-area-inset-top)) 32px max(20px,env(safe-area-inset-bottom)) max(clamp(20px,4vw,56px),env(safe-area-inset-left))}
+.sheet.wide{width:min(100vw,680px);justify-content:flex-start}
+.title{font-size:min(6.6vw,17vh,86px);font-weight:900;font-stretch:125%;line-height:.88;letter-spacing:-.035em;margin:0 0 .16em -.05em}
+.title span{display:block}
+.sub{font-weight:650;font-size:clamp(13px,1.5vw,18px);margin:0 0 clamp(12px,5vh,44px)}
+.menu{display:flex;flex-direction:column;margin:0 -32px 0 calc(-1*clamp(20px,4vw,56px))}
+.ui .item{text-align:left;font-weight:700;font-size:clamp(18px,3.6vh,26px);line-height:1.2;min-height:44px;padding:8px 32px 8px clamp(20px,4vw,56px)}
+.ui .item.big{font-size:clamp(26px,7vh,50px);font-weight:850;font-stretch:112%;letter-spacing:-.02em}
+.ui .item:focus{background:var(--tar);color:var(--curb);outline:0}
+.sheet h2{font-size:clamp(28px,6vh,46px);font-weight:900;font-stretch:120%;letter-spacing:-.03em;line-height:1;margin:0 0 clamp(10px,2.5vh,22px)}
+.scroll{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -12px;padding:0 12px;scrollbar-color:var(--tar) transparent;scrollbar-width:thin}
+.scroll h3{font-size:19px;font-weight:800;margin:20px 0 4px}.scroll h3:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 52px;align-items:center;gap:14px;min-height:46px;border-bottom:1px solid var(--line)}
+.row output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.row input{accent-color:var(--tar)}
+.row input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer}
+.row input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--tar),var(--tar)) 0/var(--fill,50%) 100% no-repeat,var(--line)}
+.row input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+.row input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--tar)}
+.row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--tar)}
+.row input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--tar)}
+.row input[type=checkbox]{-webkit-appearance:none;appearance:none;width:50px;height:28px;margin:0;border-radius:14px;border:2px solid var(--tar);cursor:pointer;
+  background:radial-gradient(circle at 12px 50%,var(--tar) 8px,transparent 8.5px)}
+.row input[type=checkbox]:checked{background:radial-gradient(circle at 34px 50%,var(--curb) 8px,var(--tar) 8.5px)}
+.ui .row input:focus-visible,.ui .seg button:focus-visible,.ui .tab:focus-visible,.ui .round:focus-visible{outline:3px solid var(--tar);outline-offset:2px}
+.seg{display:flex;grid-column:2/4}
+.ui .seg button,.ui .tab{min-height:44px;padding:0 12px;font-weight:650;border-bottom:3px solid transparent}
+.ui .seg button{flex:1;min-height:40px}
+.ui .seg button.on,.ui .tab.on{border-color:var(--tar);font-weight:850}
+.tabs{display:flex;gap:4px;margin:0 0 12px -12px}
+.actions{display:flex;gap:10px;margin-top:16px;flex:none}
+.ui .act{min-height:48px;padding:0 24px;font-weight:750;border:2px solid var(--tar)}
+.ui .act.main{background:var(--tar);color:var(--curb)}
+.ui .act:focus-visible{outline:3px solid var(--tar);outline-offset:3px}
+.keys{display:grid;grid-template-columns:minmax(92px,auto) minmax(0,1fr);margin:0}
+.keys dt,.keys dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
+.keys dt{font-weight:800;padding-right:20px}
+.note{margin:14px 0 0;color:var(--soft);font-size:15px;max-width:60ch}
+/* HUD: stille til noe skjer */
+.hud{position:fixed;inset:0;pointer-events:none;z-index:8;color:#fff}
+body.inmenu :is(.hud,.topbtns,.rotate,.firsthint,.tc-push,.tc-hint,.tc-fhint){visibility:hidden}
+.speed{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));text-shadow:0 1px 6px rgba(20,26,40,.65);display:flex;align-items:baseline;gap:6px}
+.speed b{font-size:60px;font-weight:850;font-stretch:110%;letter-spacing:-.04em;line-height:.9;font-variant-numeric:tabular-nums;min-width:1.15em;text-align:right}
+.speed span{font-weight:650}
+.speed .fakie{background:#fff;color:var(--tar);text-shadow:none;font-weight:800;padding:1px 8px;margin-left:8px}
+.play{position:absolute;left:50%;transform:translateX(-50%);bottom:max(26px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:12px;width:min(92vw,900px)}
+.line{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;opacity:0;transition:opacity .25s}
+.line.on{opacity:1}
+.line span{background:var(--tar);color:#fff;font-weight:700;font-size:17px;padding:4px 10px}
+.line b{background:var(--curb);color:var(--tar);font-weight:900;font-stretch:118%;letter-spacing:-.025em;font-size:clamp(24px,3.6vw,40px);line-height:1.1;padding:5px 14px 6px}
+.line.bad b{background:var(--fall);color:#fff}
+.line b.hit{animation:hit .16s ease-out}
+@keyframes hit{from{transform:scale(1.22)}}
+.rot{font-weight:750;font-size:19px;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(20,26,40,.8);min-height:27px}
+.bal{width:min(340px,44vw);opacity:0;transition:opacity .2s;text-align:center;font-weight:750;text-shadow:0 1px 6px rgba(20,26,40,.8);font-variant-numeric:tabular-nums}
+.bal.on{opacity:1}
+.bar{position:relative;height:14px;background:var(--tar);margin-top:6px}
+.bar em{position:absolute;top:0;bottom:0;background:#fff;opacity:.38}
+.bar i{position:absolute;top:-5px;bottom:-5px;width:8px;margin-left:-4px;background:var(--curb)}
+.dbg{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums;background:var(--tar);padding:8px 12px;white-space:pre;display:none}
+.topbtns{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:8px;z-index:9}
+.ui .round{width:48px;height:48px;background:var(--tar);color:#fff;display:grid;place-items:center}
+.ui .round:hover{background:var(--curb);color:var(--tar)}
+.ui .round:focus-visible{outline-color:#fff}
+.round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:square}
+.padtoast,.rotate{position:fixed;left:50%;transform:translateX(-50%);background:var(--tar);color:#fff;font-weight:650;padding:9px 16px;z-index:30;display:none;white-space:nowrap}
+.padtoast{top:20px}.rotate{top:calc(max(14px,env(safe-area-inset-top)) + 60px);z-index:9;font-size:14px}
+.firsthint{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:22px;background:var(--tar);color:#fff;padding:10px 18px;z-index:8;white-space:nowrap}
+.firsthint.on{display:flex}.firsthint b{color:var(--curb);font-weight:850;margin-right:7px}
+@media (pointer:coarse){
+  .speed{top:max(14px,env(safe-area-inset-top));bottom:auto}.speed b{font-size:44px}
+  .play{top:max(16px,env(safe-area-inset-top));bottom:auto;width:50vw;gap:6px}.line{order:-1;gap:4px}
+  .line b{font-size:21px;padding:3px 10px 4px}.line span{font-size:13px;padding:3px 8px}.dbg{top:76px}
+}
+@media (orientation:portrait) and (pointer:coarse){.rotate{display:block}.play{top:calc(max(14px,env(safe-area-inset-top)) + 112px);width:92vw}.bal{width:60vw}}
+@media (orientation:portrait) and (max-width:820px){
+  .sheet,.sheet.wide{width:100%;top:auto;max-height:88%;padding-top:28px}
+  .title{font-size:min(14vw,86px)}.sub{margin-bottom:20px;font-size:16px}.ui .item.big{font-size:36px}
+  .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px}
+}
+@media (max-height:460px){.sheet{padding-top:14px;padding-bottom:14px}.sub{margin-bottom:10px}.actions{margin-top:10px}}
+@media (max-width:900px){.firsthint{display:none!important}}
+@media (prefers-reduced-motion:reduce){.line,.bal{transition:none}.line b.hit{animation:none}}
 `;
 
 const CONTROLS = {
@@ -64,9 +105,9 @@ const CONTROLS = {
   ],
   Touch: [
     ['Venstre halvdel', 'Flytende stikke: ← → len deg / balanse på rail · ↑ dytt · ↓ brems / balanse i manual'],
-    ['DYTT', 'Dytt (kan holdes sammen med stikken)'], ['OLLIE', 'Hold = huk, slipp = ollie'],
+    ['Dytt', 'Dytt (kan holdes sammen med stikken)'], ['Ollie', 'Hold = huk, slipp = ollie'],
     ['Sveip høyre side', '↑ ollie · ↖ kickflip · ↗ heelflip · ←/→ shove-it · ↓ manual · ↙ nose manual'],
-    ['Dra øverst på skjermen', 'Roter kamera (to fingre: zoom)'], ['↺ / ⏸', 'Start på nytt / meny'],
+    ['Dra øverst på skjermen', 'Roter kamera (to fingre: zoom)'], ['Knappene øverst', 'Start på nytt / pause'],
   ],
   'Håndkontroll': [
     ['Venstre stikke', '← → len deg / balanse på rail · ↑ dytt · ↓ brems / balanse i manual'], ['RT / LT', 'Dytt / brems'],
@@ -76,148 +117,224 @@ const CONTROLS = {
   ],
 };
 
-const FIELDS = [
-  ['touchSensitivity', 'Touch-følsomhet', 'range', 0.5, 2, 0.05, (v) => `${Math.round(v * 100)}%`],
-  ['flickSensitivity', 'Flikk-følsomhet', 'range', 0.5, 2, 0.05, (v) => `${Math.round(v * 100)}%`],
-  ['assist', 'Balansehjelp (manual/grind)', 'range', 0, 2, 0.05, (v) => `${Math.round(v * 100)}%`],
-  ['camDistance', 'Kamera: avstand', 'range', 1.6, 5, 0.1, (v) => `${v.toFixed(1)} m`],
-  ['camHeight', 'Kamera: høyde', 'range', 0.4, 2.2, 0.05, (v) => `${v.toFixed(1)} m`],
-  ['fov', 'Kamera: synsvinkel', 'range', 50, 80, 1, (v) => `${v}°`],
-  ['camAutoCenter', 'Kamera følger bak deg', 'check'],
-  ['quality', 'Grafikk-kvalitet', 'select', [['auto', 'Auto'], ['low', 'Lav'], ['medium', 'Middels'], ['high', 'Høy']]],
-  ['padDeadzone', 'Håndkontroll: dødsone', 'range', 0.05, 0.35, 0.01, (v) => v.toFixed(2)],
-  ['showFps', 'Vis FPS', 'check'],
-  ['debug', 'Fysikk-debug', 'check'],
+const pct = (v) => `${Math.round(v * 100)} %`;
+const num = (v, d) => v.toFixed(d).replace('.', ',');
+const GROUPS = [
+  ['Styring', [
+    ['assist', 'Balansehjelp', 'range', 0, 2, 0.05, pct],
+    ['flickSensitivity', 'Følsomhet, flikk', 'range', 0.5, 2, 0.05, pct],
+    ['touchSensitivity', 'Følsomhet, touch', 'range', 0.5, 2, 0.05, pct],
+    ['padDeadzone', 'Dødsone, håndkontroll', 'range', 0.05, 0.35, 0.01, pct],
+  ]],
+  ['Kamera', [
+    ['camDistance', 'Avstand', 'range', 1.6, 5, 0.1, (v) => `${num(v, 1)} m`],
+    ['camHeight', 'Høyde', 'range', 0.4, 2.2, 0.05, (v) => `${num(v, 1)} m`],
+    ['fov', 'Synsvinkel', 'range', 50, 80, 1, (v) => `${v}°`],
+    ['camAutoCenter', 'Følg bak rytteren', 'check'],
+  ]],
+  ['Skjerm', [
+    ['quality', 'Grafikk', 'select', [['auto', 'Auto'], ['low', 'Lav'], ['medium', 'Middels'], ['high', 'Høy']]],
+    ['showFps', 'Vis bilder per sekund', 'check'],
+    ['debug', 'Vis fysikken', 'check'],
+  ]],
 ];
+
+const ICON = {
+  reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.4-5.3M5 3.5v5h5"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>',
+};
+const COARSE = matchMedia('(pointer: coarse)');
+const LINE_GAP = 3000;   // ms uten nytt triks før linja er slutt
 
 export class UI {
   constructor({ onStart, onRestart, onSettings }) {
     Object.assign(this, { onStart, onRestart, onSettings });
-    const fonts = document.createElement('link');
-    fonts.rel = 'stylesheet';
-    fonts.href = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap';
-    document.head.append(fonts, Object.assign(document.createElement('style'), { textContent: CSS }));
+    document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.root = Object.assign(document.createElement('div'), { className: 'ui' });
     document.body.appendChild(this.root);
     this.open = null;
+    this.line = [];
+    this.lineAt = 0;
+    this.lastToast = { text: '', t: 0 };
     this.buildHud();
     this.buildMenus();
+    addEventListener('keydown', (e) => this.keyNav(e));
   }
 
   el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
 
   buildHud() {
     this.hud = this.el(`<div class="hud">
-      <div class="speed"><b id="h-speed">0</b><span>km/t</span><div class="air" id="h-air"></div></div>
-      <div class="toast" id="h-toast"></div><div class="rot" id="h-rot"></div>
-      <div class="bal" id="h-bal"><span id="h-ballabel">Balanse</span><div class="bar"><em id="h-zone"></em><i id="h-dot"></i></div></div>
+      <div class="speed"><b id="h-speed">0</b><span>km/t</span><span class="fakie" id="h-fakie" hidden>Fakie</span></div>
+      <div class="play"><div class="rot" id="h-rot"></div><div class="line" id="h-line" role="status"></div>
+        <div class="bal" id="h-bal"><span id="h-ballabel"></span><div class="bar"><em id="h-zone"></em><i id="h-dot"></i></div></div></div>
       <div class="dbg" id="h-dbg"></div></div>`);
     this.root.appendChild(this.hud);
-    this.top = this.el(`<div class="topbtns"><button class="round" id="b-reset" aria-label="Start på nytt" title="Start på nytt (R)">↺</button><button class="round" id="b-menu" aria-label="Meny" title="Meny (Esc)">⏸</button></div>`);
+    this.top = this.el(`<div class="topbtns"><button class="round" id="b-reset" aria-label="Start på nytt" title="Start på nytt (R)">${ICON.reset}</button><button class="round" id="b-menu" aria-label="Pause" title="Pause (Esc)">${ICON.pause}</button></div>`);
     this.root.appendChild(this.top);
-    this.top.querySelector('#b-reset').addEventListener('click', () => this.onRestart());
+    // blur(): ellers ville mellomrom (ollie) trykket på knappen en gang til
+    this.top.querySelector('#b-reset').addEventListener('click', (e) => { e.currentTarget.blur(); this.onRestart(); });
     this.top.querySelector('#b-menu').addEventListener('click', () => this.show('pause'));
-    this.root.appendChild(this.el(`<div class="rotate">Snu telefonen for best kontroll ↻</div>`));
+    this.root.appendChild(this.el(`<div class="rotate">Snu telefonen for bedre plass</div>`));
     this.padToast = this.root.appendChild(this.el(`<div class="padtoast"></div>`));
+    this.firstHint = this.root.appendChild(this.el(`<div class="firsthint"><span><b>W</b>dytt</span><span><b>A D</b>sving</span><span><b>Space</b>hold og slipp for ollie</span><span><b>Q</b>kickflip</span></div>`));
     const $ = (id) => this.hud.querySelector('#' + id);
-    this.h = { speed: $('h-speed'), air: $('h-air'), toast: $('h-toast'), rot: $('h-rot'), bal: $('h-bal'), label: $('h-ballabel'), dot: $('h-dot'), zone: $('h-zone'), dbg: $('h-dbg') };
+    this.h = { speed: $('h-speed'), fakie: $('h-fakie'), line: $('h-line'), rot: $('h-rot'), bal: $('h-bal'), label: $('h-ballabel'), dot: $('h-dot'), zone: $('h-zone'), dbg: $('h-dbg') };
   }
 
   buildMenus() {
-    const start = this.el(`<div class="overlay" id="o-start"><div class="panel">
-      <h1 class="title">PHYSICS <b>SKATE</b></h1><div class="sub">NO ANIMATIONS. JUST PHYSICS.</div>
-      <div class="menu"><button class="btn primary" data-a="start">Start</button><button class="btn" data-a="controls">Kontroller</button><button class="btn" data-a="settings">Innstillinger</button></div>
-      <div class="hint">Alt du ser er simulert: brett, hjul, rytter og fall. Ingen ferdige triks-animasjoner.</div></div></div>`);
-    const pause = this.el(`<div class="overlay" id="o-pause"><div class="panel"><h2>Pause</h2>
-      <div class="menu"><button class="btn primary" data-a="resume">Fortsett</button><button class="btn" data-a="restart">Start på nytt</button>
-      <button class="btn" data-a="controls">Kontroller</button><button class="btn" data-a="settings">Innstillinger</button><button class="btn" data-a="debug">Fysikk-debug: av</button></div></div></div>`);
-    const settings = this.el(`<div class="overlay" id="o-settings"><div class="panel"><h2>Innstillinger</h2><div id="s-rows"></div>
-      <div class="btnrow"><button class="btn" data-a="defaults">Standard</button><button class="btn primary" data-a="back">Ferdig</button></div></div></div>`);
-    const controls = this.el(`<div class="overlay" id="o-controls"><div class="panel"><h2>Kontroller</h2><div class="tabs" id="c-tabs"></div><div class="keys" id="c-keys"></div>
-      <div class="hint">Manual: hold balansen med W/S (stikke opp/ned). Grind: ollie med fullt huk opp på rail/ledge, land med truckene på kanten og balanser med A/D.</div>
-      <div class="btnrow"><button class="btn primary" data-a="back">Tilbake</button></div></div></div>`);
+    const item = (a, text, big) => `<button class="item${big ? ' big' : ''}" data-a="${a}">${text}</button>`;
+    const start = this.el(`<div class="overlay" id="o-start"><div class="sheet">
+      <h1 class="title"><span>PHYSICS</span><span>SKATE</span></h1><p class="sub">NO ANIMATIONS. JUST PHYSICS.</p>
+      <div class="menu">${item('start', 'Start', true)}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}</div></div></div>`);
+    const pause = this.el(`<div class="overlay" id="o-pause"><div class="sheet"><h2>Pause</h2>
+      <div class="menu">${item('resume', 'Fortsett', true)}${item('restart', 'Start på nytt')}${item('controls', 'Kontroller')}${item('settings', 'Innstillinger')}</div></div></div>`);
+    const settings = this.el(`<div class="overlay" id="o-settings"><div class="sheet wide"><h2>Innstillinger</h2><div class="scroll" id="s-rows"></div>
+      <div class="actions"><button class="act main" data-a="back">Ferdig</button><button class="act" data-a="defaults">Tilbakestill alt</button></div></div></div>`);
+    const controls = this.el(`<div class="overlay" id="o-controls"><div class="sheet wide"><h2>Kontroller</h2><div class="tabs" id="c-tabs"></div>
+      <div class="scroll"><dl class="keys" id="c-keys"></dl>
+      <p class="note">Grind: ta en ollie med fullt huk, og land med truckene på kanten.</p></div>
+      <div class="actions"><button class="act main" data-a="back">Tilbake</button></div></div></div>`);
     this.overlays = { start, pause, settings, controls };
     for (const o of Object.values(this.overlays)) this.root.appendChild(o);
     this.root.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (!a) return;
       if (a === 'start' || a === 'resume') this.hide();
-      if (a === 'start') this.onStart?.();
+      if (a === 'start') { this.onStart?.(); this.showFirstHint(); }
       if (a === 'restart') { this.hide(); this.onRestart(); }
-      if (a === 'settings') this.show('settings', this.open);
+      if (a === 'settings') { this.renderSettings(); this.show('settings', this.open); }
       if (a === 'controls') this.show('controls', this.open);
       if (a === 'back') this.show(this.returnTo ?? 'pause');
-      if (a === 'debug') { SETTINGS.debug = !SETTINGS.debug; saveSettings(); this.onSettings(); this.syncPause(); }
       if (a === 'defaults') { resetSettings(); this.renderSettings(); this.onSettings(); }
     });
+    // Bare ett punkt er markert om gangen, også når musa tar over for tastaturet
+    this.root.addEventListener('pointermove', (e) => {
+      const b = e.pointerType === 'mouse' && e.target.closest('.item');
+      if (b && b !== document.activeElement) b.focus({ preventScroll: true });
+    });
     this.renderSettings();
-    this.renderControls(Object.keys(CONTROLS)[0]);
+    this.renderControls(COARSE.matches ? 'Touch' : 'Tastatur + mus');
   }
 
   renderSettings() {
     const rows = this.overlays.settings.querySelector('#s-rows');
     rows.innerHTML = '';
-    for (const [key, label, type, ...opt] of FIELDS) {
-      const id = 'set-' + key;
-      let input, out = '';
-      if (type === 'range') {
-        const [min, max, step, fmt] = opt;
-        input = `<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${SETTINGS[key]}">`;
-        out = `<output id="${id}-o">${fmt(SETTINGS[key])}</output>`;
-      } else if (type === 'check') input = `<input type="checkbox" id="${id}" ${SETTINGS[key] ? 'checked' : ''}>`;
-      else input = `<select id="${id}">${opt[0].map(([v, t]) => `<option value="${v}" ${SETTINGS[key] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-      const row = this.el(`<div class="row"><label for="${id}">${label}</label>${input}${out || '<span></span>'}</div>`);
-      rows.appendChild(row);
-      const el = row.querySelector('#' + id);
-      el.addEventListener('input', () => {
-        SETTINGS[key] = type === 'check' ? el.checked : type === 'range' ? +el.value : el.value;
-        if (type === 'range') row.querySelector('output').textContent = opt[3](SETTINGS[key]);
-        saveSettings();
-        this.onSettings();
-        this.syncPause();
-      });
+    for (const [title, fields] of GROUPS) {
+      rows.appendChild(this.el(`<h3>${title}</h3>`));
+      for (const f of fields) rows.appendChild(this.settingRow(f));
     }
+  }
+
+  settingRow([key, label, type, ...opt]) {
+    const id = 'set-' + key;
+    const save = (v) => { SETTINGS[key] = v; saveSettings(); this.onSettings(); };
+    if (type === 'select') {
+      const row = this.el(`<div class="row"><span id="${id}-l">${label}</span><div class="seg" role="group" aria-labelledby="${id}-l">${
+        opt[0].map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div></div>`);
+      const btns = [...row.querySelectorAll('button')];
+      const sync = () => btns.forEach((b) => { const on = b.dataset.v === SETTINGS[key]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      btns.forEach((b) => b.addEventListener('click', () => { save(b.dataset.v); sync(); }));
+      sync();
+      return row;
+    }
+    if (type === 'check') {
+      const row = this.el(`<div class="row"><label for="${id}">${label}</label><input type="checkbox" role="switch" id="${id}" ${SETTINGS[key] ? 'checked' : ''}><span></span></div>`);
+      row.querySelector('input').addEventListener('input', (e) => save(e.target.checked));
+      return row;
+    }
+    const [min, max, step, fmt] = opt;
+    const row = this.el(`<div class="row"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${SETTINGS[key]}"><output for="${id}"></output></div>`);
+    const el = row.querySelector('input'), out = row.querySelector('output');
+    const sync = () => {
+      out.textContent = fmt(+el.value);
+      el.setAttribute('aria-valuetext', out.textContent);
+      el.style.setProperty('--fill', `${((el.value - min) / (max - min)) * 100}%`);
+    };
+    el.addEventListener('input', () => { save(+el.value); sync(); });
+    sync();
+    return row;
   }
 
   renderControls(tab) {
     const tabs = this.overlays.controls.querySelector('#c-tabs');
-    tabs.innerHTML = Object.keys(CONTROLS).map((t) => `<button class="tab ${t === tab ? 'on' : ''}" data-tab="${t}">${t}</button>`).join('');
-    tabs.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => this.renderControls(b.dataset.tab)));
+    tabs.innerHTML = Object.keys(CONTROLS).map((t) => `<button class="tab ${t === tab ? 'on' : ''}" aria-pressed="${t === tab}" data-tab="${t}">${t}</button>`).join('');
+    tabs.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
+      this.renderControls(b.dataset.tab);
+      tabs.querySelector('.tab.on').focus({ preventScroll: true });
+    }));
     this.overlays.controls.querySelector('#c-keys').innerHTML =
-      CONTROLS[tab].map(([k, d]) => `<div><kbd>${k}</kbd></div><div>${d}</div>`).join('');
-  }
-
-  syncPause() {
-    const b = this.overlays.pause.querySelector('[data-a=debug]');
-    b.textContent = `Fysikk-debug: ${SETTINGS.debug ? 'på' : 'av'}`;
+      CONTROLS[tab].map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join('');
   }
 
   show(name, returnTo) {
     for (const [k, o] of Object.entries(this.overlays)) o.classList.toggle('on', k === name);
     if (returnTo !== undefined) this.returnTo = returnTo;
-    else if (name === 'pause' || name === 'start') this.returnTo = name;
     this.open = name;
-    this.syncPause();
-    this.focusables()[0]?.focus({ preventScroll: true });
+    document.body.classList.add('inmenu');
+    const first = name === 'controls' ? this.overlays.controls.querySelector('.tab.on') : this.focusables()[0];
+    first?.focus({ preventScroll: true });
   }
-  hide() { for (const o of Object.values(this.overlays)) o.classList.remove('on'); this.open = null; }
-  toggle() { if (this.open && this.open !== 'start') this.hide(); else if (!this.open) this.show('pause'); }
+  hide() {
+    for (const o of Object.values(this.overlays)) o.classList.remove('on');
+    this.open = null;
+    document.body.classList.remove('inmenu');
+    document.activeElement?.blur?.();
+  }
+  // Ett steg tilbake: undermeny -> menyen den ble åpnet fra, pause -> spillet
+  back() {
+    if (this.open === 'settings' || this.open === 'controls') this.show(this.returnTo ?? 'pause');
+    else if (this.open === 'pause') this.hide();
+  }
+  toggle() { if (this.open) this.back(); else this.show('pause'); }
 
-  focusables() { return this.open ? [...this.overlays[this.open].querySelectorAll('button,input,select')] : []; }
+  // Hvor stor del av skjermen menyen dekker (kameraet flytter motivet til den ledige delen)
+  covered() {
+    if (!this.open) return { x: 0, y: 0 };
+    const r = this.overlays[this.open].firstElementChild.getBoundingClientRect();
+    return r.width > innerWidth * 0.9 ? { x: 0, y: Math.min(0.7, r.height / innerHeight) } : { x: r.width / innerWidth, y: 0 };
+  }
+
+  showFirstHint() {
+    if (COARSE.matches || this.padSeen) return;
+    this.firstHint.classList.add('on');
+    clearTimeout(this._ft);
+    this._ft = setTimeout(() => this.firstHint.classList.remove('on'), 14000);
+  }
+
+  focusables() { return this.open ? [...this.overlays[this.open].querySelectorAll('button,input')] : []; }
+  move(d) {
+    const f = this.focusables(), i = f.indexOf(document.activeElement);
+    const n = f[i < 0 ? 0 : (i + d + f.length) % f.length];
+    n?.focus({ preventScroll: true });
+    n?.scrollIntoView({ block: 'nearest' });
+  }
+  adjust(d) {
+    const a = document.activeElement;
+    if (a?.type === 'range') { d > 0 ? a.stepUp() : a.stepDown(); a.dispatchEvent(new Event('input', { bubbles: true })); }
+    else if (a?.closest?.('.seg,.tabs')) this.move(d);
+  }
+  keyNav(e) {
+    if (!this.open) return;
+    if (e.code === 'ArrowDown' || e.code === 'ArrowUp') this.move(e.code === 'ArrowDown' ? 1 : -1);
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') this.adjust(e.code === 'ArrowRight' ? 1 : -1);
+    else return;
+    e.preventDefault();
+  }
   // Menynavigasjon med håndkontroll
   padNav(pad) {
     if (!this.open) return;
-    const f = this.focusables(), i = f.indexOf(document.activeElement);
-    if (pad.menuDown) f[(i + 1) % f.length]?.focus();
-    if (pad.menuUp) f[(i - 1 + f.length) % f.length]?.focus();
-    if (pad.menuOk && document.activeElement?.click) document.activeElement.click();
-    if (pad.menuBack) {
-      if (this.open === 'settings' || this.open === 'controls') this.show(this.returnTo ?? 'pause');
-      else if (this.open === 'pause') this.hide();
-    }
+    if (pad.menuDown) this.move(1);
+    if (pad.menuUp) this.move(-1);
+    if (pad.menuRight) this.adjust(1);
+    if (pad.menuLeft) this.adjust(-1);
+    if (pad.menuOk) document.activeElement?.click?.();
+    if (pad.menuBack) this.back();
   }
 
   showPadToast(name) {
+    this.padSeen = true;
+    this.firstHint.classList.remove('on');
     this.padToast.textContent = `Håndkontroll tilkoblet: ${name.split('(')[0].trim().slice(0, 40)}`;
     this.padToast.style.display = 'block';
     clearTimeout(this._pt);
@@ -225,17 +342,40 @@ export class UI {
   }
 
   // --- HUD ---
+  // Triks på rad uten fall blir en linje: tidligere triks vises foran det siste
+  pushTrick({ text, bad, done }) {
+    if (bad) this.line = [];
+    // En grind meldes når den starter og når den er ferdig: oppdater samme triks med varigheten
+    if (done && this.line.at(-1) === text) this.line.pop();
+    this.line.push(done ? `${text} ${done}` : text);
+    this.lineAt = performance.now();
+    const h = this.h.line;
+    h.replaceChildren(...this.line.slice(-4).map((t, i, a) =>
+      Object.assign(document.createElement(i === a.length - 1 ? 'b' : 'span'), { textContent: t, className: i === a.length - 1 ? 'hit' : '' })));
+    h.className = 'line on' + (bad ? ' bad' : '');
+    if (bad) this.line = [];
+    else this.firstHint.classList.remove('on');
+  }
+
   updateHud(s) {
     const h = this.h;
     h.speed.textContent = Math.round(s.speed * 3.6);
-    h.air.textContent = s.air > 0.05 ? `Lufttid ${s.air.toFixed(2)} s` : '';
-    if (s.toast) { h.toast.textContent = s.toast.text; h.toast.className = 'toast ' + (s.toast.bad ? 'bad' : 'ok'); h.toast.style.opacity = 1; }
-    else h.toast.style.opacity = 0;
-    h.rot.textContent = s.rotation ?? '';
-    // Balansemåler: posisjon 0..1, sone (grønn) [a,b]
+    h.fakie.hidden = !s.fakie;
+    // Nytt triks = ny tekst, eller samme tekst satt på nytt (tiden hopper opp igjen)
+    const t = s.toast ? s.toast.time : 0;
+    if (s.toast && (s.toast.text !== this.lastToast.text || t > this.lastToast.t + 1e-6)) this.pushTrick(s.toast);
+    this.lastToast = { text: s.toast?.text ?? '', t };
+    if (s.busy) this.lineAt = performance.now();   // i lufta, manual eller grind: linja lever
+    if (h.line.classList.contains('on') && !s.toast && performance.now() - this.lineAt > (s.fallen ? 0 : LINE_GAP)) {
+      h.line.classList.remove('on');
+      this.line = [];
+    }
+    h.rot.textContent = s.rotation ?? (s.air > 0.35 ? `${num(s.air, 1)} s i lufta` : '');
+    // Balansemåler: posisjon 0..1, trygg sone [a,b]. Vises bare når den trengs.
+    h.bal.classList.toggle('on', !!s.balance.active || s.balance.danger > 0.35);
     h.label.textContent = s.balance.label;
     h.dot.style.left = `${(s.balance.pos * 100).toFixed(1)}%`;
-    h.dot.style.background = s.balance.danger > 0.75 ? 'var(--bad)' : s.balance.danger > 0.45 ? '#ffd166' : '#fff';
+    h.dot.style.background = s.balance.danger > 0.75 ? 'var(--fall)' : 'var(--curb)';
     h.zone.style.left = `${s.balance.zone[0] * 100}%`;
     h.zone.style.width = `${(s.balance.zone[1] - s.balance.zone[0]) * 100}%`;
     h.dbg.style.display = s.debugText ? 'block' : 'none';
