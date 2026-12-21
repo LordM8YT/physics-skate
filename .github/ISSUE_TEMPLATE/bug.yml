@@ -1,0 +1,26 @@
+name: Feilrapport / Bug report
+description: Noe fungerer ikke som det skal
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Hva skjedde?
+      description: Hva gjorde du, hva forventet du, og hva skjedde i stedet?
+    validations: {required: true}
+  - type: dropdown
+    id: device
+    attributes:
+      label: Enhet
+      options: [PC/Mac med tastatur og mus, PC/Mac med kontroller, Mobil, Nettbrett]
+    validations: {required: true}
+  - type: input
+    id: browser
+    attributes:
+      label: Nettleser og versjon
+      placeholder: f.eks. Chrome 131, Safari på iOS 18
+  - type: textarea
+    id: extra
+    attributes:
+      label: Video, skjermbilde eller debug-info
+      description: En kort video eller et bilde med debug-modus på (F3) hjelper mye.

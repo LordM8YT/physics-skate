@@ -1,0 +1,69 @@
+Physics Skate Community License v1.0
+
+Copyright (c) 2026 Patrick "LordM8Y" (github.com/LordM8YT). All rights reserved.
+
+"Physics Skate" (the "Game") means the source code, assets, documentation and
+any builds in this repository, as well as the name "Physics Skate" and its logo.
+The "Owner" is the copyright holder named above. The official version of the
+Game is the one published by the Owner (this repository and
+https://lordm8yt.github.io/physics-skate/).
+
+The source code is made available so that the community can play the Game,
+learn from it and help improve it. It is NOT open source. You get only the
+permissions written below; everything else is reserved by the Owner.
+
+1. WHAT YOU MAY DO
+   a) Read the source code and play the official version of the Game.
+   b) Download, build and run the Game on your own devices for personal,
+      non-commercial use, testing and development.
+   c) Fork this repository on GitHub and modify your copy, solely for the
+      purpose of preparing contributions (pull requests) to this repository.
+   d) Share links to the official version of the Game, and make videos,
+      streams and screenshots of it (including monetised ones).
+
+2. WHAT YOU MAY NOT DO (without the Owner's prior written permission)
+   a) Publish, host, distribute or sell the Game or a modified version of it,
+      in whole or in substantial part, outside of this repository and the
+      Owner's official channels. A GitHub fork kept only for contributing
+      under section 1(c) is allowed; using it to host a playable or competing
+      version (e.g. on GitHub Pages or any other website or store) is not.
+   b) Present the Game, or a version of it, as your own, or remove or change
+      copyright notices or credits.
+   c) Use the name "Physics Skate", its logo or the Owner's names in a way that
+      suggests your version is official or endorsed.
+   d) Use the Game or its code commercially, except as allowed in 1(d).
+
+3. CONTRIBUTIONS
+   By submitting a contribution (code, assets, text or other material, e.g. via
+   a pull request), you confirm that you have the right to do so, and you grant
+   the Owner a perpetual, worldwide, non-exclusive, royalty-free, irrevocable
+   license to use, modify, publish, sublicense and distribute your contribution
+   as part of the Game or otherwise. You keep the copyright to your own
+   contribution, and contributors may be credited in the Game or repository.
+   You may not later withdraw a contribution that has been merged.
+
+4. THIRD-PARTY SOFTWARE
+   The Game uses third-party libraries (such as three.js and Rapier) that are
+   covered by their own licenses. This license does not change or limit
+   those licenses.
+
+5. TERMINATION
+   If you break these terms, your permissions end automatically. They are
+   restored if you fix the breach within 30 days of being notified by the
+   Owner, unless it is a repeated breach.
+
+6. NO WARRANTY
+   THE GAME IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE OWNER OR CONTRIBUTORS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE GAME OR ITS USE.
+
+For permission beyond this license, contact the Owner via GitHub
+(github.com/LordM8YT).
+
+---------------------------------------------------------------------------
+Kort på norsk (den engelske teksten over er den som gjelder):
+Du kan lese koden, spille spillet, kjøre det lokalt og lage en fork for å
+sende inn forbedringer. Du kan lage videoer og streams av det. Du kan IKKE
+legge ut, hoste eller selge din egen versjon, kalle spillet ditt eget, eller
+bruke navnet «Physics Skate» på en uoffisiell versjon. Det du bidrar med kan
+brukes i spillet.

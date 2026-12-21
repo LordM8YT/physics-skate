@@ -152,3 +152,9 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - La balanse-pendelen drive vektforskyvningen (brettets bane), og gi figuren aktive ledd (active ragdoll).
 - Grindbar coping, flere grinds (crooked, smith, feeble) fra kontaktgeometri.
 - Replay/opptak for deling, poengsystem og utfordringer.
+
+## Bidra og lisens
+
+Physics Skate er et community-prosjekt: forslag, feilrapporter og pull requests er velkomne. Les [CONTRIBUTING.md](CONTRIBUTING.md) først. Alle pull requests kjøres gjennom testsuiten automatisk.
+
+Koden er **synlig, men ikke åpen kildekode**. Se [LICENSE](LICENSE): du kan spille, kjøre spillet lokalt og lage en fork for å bidra, men ikke legge ut eller selge din egen versjon. Det offisielle spillet ligger på **https://lordm8yt.github.io/physics-skate/**.

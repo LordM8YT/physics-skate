@@ -1,0 +1,15 @@
+name: Nytt park-element / New park feature
+description: Rampe, rail, bowl eller annet til skateparken
+labels: [park]
+body:
+  - type: textarea
+    id: element
+    attributes:
+      label: Hva slags element?
+      description: Type, omtrentlig størrelse og hvor i parken det kan stå.
+    validations: {required: true}
+  - type: textarea
+    id: ref
+    attributes:
+      label: Referansebilder
+      description: Bilder fra ekte parker eller andre spill hjelper.

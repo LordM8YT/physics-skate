@@ -1,0 +1,20 @@
+name: Forslag / Feature request
+description: Ide til triks, kontroller, meny eller noe annet
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Hva er forslaget?
+    validations: {required: true}
+  - type: textarea
+    id: why
+    attributes:
+      label: Hvorfor gjør det spillet bedre?
+  - type: checkboxes
+    id: physics
+    attributes:
+      label: Grunnregel
+      options:
+        - label: Forslaget bruker fysikk, ikke ferdiglagde animasjoner
+          required: true
