@@ -5,7 +5,7 @@ url, out = sys.argv[1], sys.argv[2]; errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=swiftshader"]); pg = b.new_page(viewport={"width": 1200, "height": 760})
     pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto(url + "?paused"); pg.wait_for_function("window.__game")
+    pg.goto(url + "?paused"); pg.wait_for_function("window.__game"); pg.evaluate("window.__game.park.kitLoaded"); print("kit", pg.evaluate("window.__game.park.kitCount"))
     def view(name, pos, target):
         pg.evaluate(f"""() => {{ const g=window.__game; g.render(1); const c=g.rig.camera; c.position.set({pos}); c.lookAt({target}); g.renderer.render(c.parent ?? g.rig.camera.parent ?? null, c); }}""") if False else None
         pg.evaluate(f"""() => {{ const g=window.__game; const r=g.rig; r.update = () => {{ r.camera.position.set({pos}); r.camera.lookAt({target}); }}; g.render(2); }}""")

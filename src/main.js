@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as CONFIG from './config.js';
-import { buildPark } from './park.js';
+import { buildPark, applyKit } from './park.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import kitUrl from './assets/park-kit.glb?url';
 import { Board } from './board.js';
 import { Rider } from './rider.js';
 import { createTouchControls, TOUCH } from './touch.js';
@@ -32,6 +34,8 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = skyCloudTexture();
+// Svakt miljølys: gir metall (coping, rails, vinkeljern) noe å speile, ellers ser det svart ut
+const metalEnv = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.fog = new THREE.Fog(0xd9cdb8, 70, 260);
 const camera = new THREE.PerspectiveCamera(SETTINGS.fov, innerWidth / innerHeight, 0.05, 900);
 
@@ -65,6 +69,17 @@ function applyQuality() {
 const world = new RAPIER.World({ x: 0, y: PHYSICS.gravity, z: 0 });
 world.timestep = 1 / PHYSICS.stepHz;
 const park = buildPark(scene, world);
+// Ekte 3D-modeller (Blender) lastes i bakgrunnen og erstatter de kodegenererte formene.
+// Spillet kan startes før de er lastet; kollisjonen er den samme uansett.
+park.kitLoaded = import('three/examples/jsm/loaders/GLTFLoader.js')
+  .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(kitUrl))
+  .then((gltf) => { park.kitCount = applyKit(scene, park, gltf); })
+  .finally(() => scene.traverse((o) => {
+    // Bare metall får refleksjoner (ellers ser coping/rails svarte ut uten å vaske ut betongen)
+    const m = o.material;
+    if (m && m.metalness > 0.4 && !m.envMap) { m.envMap = metalEnv; m.envMapIntensity = m.metalness > 0.8 ? 0.8 : 0.3; m.needsUpdate = true; }
+  }))
+  .catch((e) => console.warn('park-kit ikke lastet:', e));
 const board = new Board(scene, world, park.grindables);
 const rider = new Rider(scene, world, board);
 const debug = new Debug(scene, world, board, rider);

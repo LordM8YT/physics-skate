@@ -153,6 +153,23 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - Grindbar coping, flere grinds (crooked, smith, feeble) fra kontaktgeometri.
 - Replay/opptak for deling, poengsystem og utfordringer.
 
+## 3D-modeller
+
+**Skate-elementene** (quarter pipes, ledger, bokser, trapp, rails, banker, kicker, pyramide) er ekte 3D-modeller laget i **Blender** av `tools/blender/build_kit.py`. Skriptet leser de nøyaktige målene fra spillet (`tools/blender/layout.json`), og modellene får avrundede kanter, stålkant (coping), vinkeljern, stolper med fotplater, stålplater der rampene møter bakken og bakt skygge (ambient occlusion). Kollisjonen bygges fortsatt fra koden, så fysikken er nøyaktig lik. Modellen erstatter bare utseendet (`applyKit` i `src/park.js`).
+
+Endrer du et element i `src/park.js`, bygg modellene på nytt:
+
+```bash
+pip install bpy            # eller bruk en installert Blender 4.2+
+npm run build && npm run kit
+```
+
+| Fil | Innhold |
+|---|---|
+| `src/assets/park-kit.glb` | Modellene som spillet laster |
+| `assets/unreal/park-kit.fbx` | Samme modeller for en Unreal-versjon |
+| `assets/meshy/tasks.json` | Meshy-modeller (trær, busk, benk, søppelkasse, lyskaster, piknikbord, paviljong, plantekasse, sykkelstativ) – ikke koblet inn i spillet ennå |
+
 ## Bidra og lisens
 
 Physics Skate er et community-prosjekt: forslag, feilrapporter og pull requests er velkomne. Les [CONTRIBUTING.md](CONTRIBUTING.md) først. Alle pull requests kjøres gjennom testsuiten automatisk.

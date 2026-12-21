@@ -20,6 +20,7 @@ function makeMaterials() {
   mats.ledgeEdge = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.35, metalness: 0.8 });
   mats.wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
   mats.darkMetal = new THREE.MeshStandardMaterial({ color: 0x2d3136, roughness: 0.5, metalness: 0.7 });
+  mats.plate = new THREE.MeshStandardMaterial({ color: 0x6c7176, roughness: 0.6, metalness: 0.55 });
   mats.lamp = new THREE.MeshStandardMaterial({ color: 0xfff2cc, emissive: 0xffd58a, emissiveIntensity: 1.4 });
   mats.grass = new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 1 });
   for (const k of ['concrete', 'ramp', 'wall', 'ground']) mats[k].vertexColors = true;
@@ -73,7 +74,10 @@ function worldUV(geo, matrix, ao = true) {
 
 export function buildPark(scene, world) {
   const M = makeMaterials();
-  const park = { colliders: [], grindables: [] };
+  const park = { colliders: [], grindables: [], kit: [] };
+  // Elementer som også finnes som ekte 3D-modeller (tools/blender). Kollisjonen bygges alltid her fra koden;
+  // modellen erstatter bare utseendet når den er lastet (applyKit).
+  const kit = (type, params, meshes) => { park.kit.push({ id: `${type}_${park.kit.length}`, type, params, meshes: meshes.filter(Boolean) }); };
   const slick = (c) => c.setFriction(0.08).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
 
   function addMesh(geo, mat, pos, rotY = 0, uv = true) {
@@ -132,8 +136,10 @@ export function buildPark(scene, world) {
     geo.translate(0, 0, -width / 2);
     const m = addMesh(geo, mat, { x: pos.x, y: pos.y - 0.002, z: pos.z }, rotY);
     trimeshFrom([[geo, m.matrixWorld]]);
+    m.userData.profile = { pts: points, width, pos: { x: pos.x, y: pos.y, z: pos.z }, rotY };
     return m;
   }
+  const kitProfile = (m, extra = {}) => kit('profile', { ...m.userData.profile, ...extra }, [m]);
 
   // Metall-coping langs en rett kant (bare visuell; brettet kjenner rampen)
   function copingLine(a, b, r = 0.03) {
@@ -143,6 +149,7 @@ export function buildPark(scene, world) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     m.castShadow = true;
     scene.add(m);
+    return m;
   }
 
   // --- Bakke ---
@@ -224,9 +231,10 @@ export function buildPark(scene, world) {
   // Quarter pipe som stiger mot +X (dir=1) eller −X (dir=−1) fra x0, bredde langs z
   function quarter(x0, z0, width, R, H, deck, dir) {
     const q = qp(R, H, deck);
-    profile(q.pts, width, { x: x0, y: 0, z: z0 }, dir > 0 ? Math.PI : 0);
+    const pm = profile(q.pts, width, { x: x0, y: 0, z: z0 }, dir > 0 ? Math.PI : 0);
     const lx = x0 + dir * q.lip;
-    copingLine(new THREE.Vector3(lx, H, z0 - width / 2), new THREE.Vector3(lx, H, z0 + width / 2));
+    const cm = copingLine(new THREE.Vector3(lx, H, z0 - width / 2), new THREE.Vector3(lx, H, z0 + width / 2));
+    kit('quarter', { x0, z0, width, R, H, deck, dir, lipX: lx }, [pm, cm]);
     return { lipX: lx, H };
   }
   // Grindbar kant (ledge-kant) med malt/metall-list
@@ -236,18 +244,23 @@ export function buildPark(scene, world) {
     m.position.copy(a).add(b).multiplyScalar(0.5);
     m.rotation.y = -Math.atan2(d.z, d.x);
     scene.add(m);
+    ledgeEdge.last = m;
     park.grindables.push({ kind: 'ledge', radius: 0, a: a.clone(), b: b.clone(), inward: inward.clone() });
   }
   // Boks (ledge/pad/funbox-topp) med grindbare langsider
   function grindBox(cx, cz, lenX, widZ, h, mat = M.concrete, edgeMat = M.ledgeEdge, edges = [true, true]) {
-    addMesh(new THREE.BoxGeometry(lenX, h, widZ), mat, { x: cx, y: h / 2, z: cz });
+    const bm = addMesh(new THREE.BoxGeometry(lenX, h, widZ), mat, { x: cx, y: h / 2, z: cz });
+    const em = [];
     park.colliders.push(world.createCollider(slick(
       RAPIER.ColliderDesc.cuboid(lenX / 2, h / 2, widZ / 2).setTranslation(cx, h / 2, cz))));
     [-1, 1].forEach((sgn, i) => {
       if (!edges[i]) return;
       const z = cz + sgn * widZ / 2;
       ledgeEdge(new THREE.Vector3(cx - lenX / 2, h, z), new THREE.Vector3(cx + lenX / 2, h, z), new THREE.Vector3(0, 0, -sgn), edgeMat);
+      em.push(ledgeEdge.last);
     });
+    const edge = edgeMat === M.paint ? 'paint' : edgeMat === M.paintBlue ? 'paintBlue' : 'steel';
+    kit('box', { cx, cz, lenX, widZ, h, edges, edge, top: mat === M.ramp ? 'ramp' : 'concrete' }, [bm, ...em]);
   }
 
   // --- Midten: flow-linje mellom to quarter pipes ---
@@ -265,22 +278,23 @@ export function buildPark(scene, world) {
     const h = 0.38, top = 5, wid = 2.4, cx = 16, cz = -12, rl = 1.8;
     grindBox(cx, cz, top, wid, h, M.ramp, M.ledgeEdge);
     // profile: rotY=π stiger mot +X fra pos.x, rotY=0 stiger mot −X fra pos.x
-    profile([[0, 0], [-rl, h], [-rl, 0]], wid, { x: cx - top / 2 - rl, y: 0, z: cz }, Math.PI); // opp fra vest
-    profile([[0, 0], [-rl, h], [-rl, 0]], wid, { x: cx + top / 2 + rl, y: 0, z: cz }, 0);       // ned mot øst
+    kitProfile(profile([[0, 0], [-rl, h], [-rl, 0]], wid, { x: cx - top / 2 - rl, y: 0, z: cz }, Math.PI), { plate: true }); // opp fra vest
+    kitProfile(profile([[0, 0], [-rl, h], [-rl, 0]], wid, { x: cx + top / 2 + rl, y: 0, z: cz }, 0), { plate: true });       // ned mot øst
   }
   // Trapp: plattform (0,8 m) som går ned mot midten (+z), rekkverk, rampe opp fra vest og nord
   const stairs = { x0: 0, x1: 8, zTop: -22, stepH: 0.16, stepD: 0.35, steps: 5 };
   {
     const { x0, x1, zTop, stepH, stepD, steps } = stairs;
     const topH = stepH * steps, w = x1 - x0, cx = (x0 + x1) / 2;
-    box({ x: cx, y: topH / 2, z: zTop - 2 }, { x: w, y: topH, z: 4 });
+    const sm = [box({ x: cx, y: topH / 2, z: zTop - 2 }, { x: w, y: topH, z: 4 })];
     for (let i = 0; i < steps - 1; i++) {
       const h = topH - stepH * (i + 1);
-      box({ x: cx, y: h / 2, z: zTop + stepD * (i + 0.5) }, { x: w, y: h, z: stepD });
+      sm.push(box({ x: cx, y: h / 2, z: zTop + stepD * (i + 0.5) }, { x: w, y: h, z: stepD }));
     }
+    kit('stairs', { ...stairs }, sm);
     // Opp på plattformen: bank fra vest (langs x) og fra nord
-    profile([[0, 0], [-3, topH], [-3, 0]], 4, { x: x0 - 3, y: 0, z: zTop - 2 }, Math.PI);       // stiger mot +X
-    profile([[0, 0], [-3, topH], [-3, 0]], w, { x: cx, y: 0, z: zTop - 7 }, Math.PI / 2);      // stiger mot +z
+    kitProfile(profile([[0, 0], [-3, topH], [-3, 0]], 4, { x: x0 - 3, y: 0, z: zTop - 2 }, Math.PI), { plate: true });       // stiger mot +X
+    kitProfile(profile([[0, 0], [-3, topH], [-3, 0]], w, { x: cx, y: 0, z: zTop - 7 }, Math.PI / 2), { plate: true });      // stiger mot +z
     // Rekkverk på østsiden, ned trappa
     const rx = x1 + 0.35;
     const a = new THREE.Vector3(rx, topH + 0.38, zTop - 0.4), b = new THREE.Vector3(rx, 0.42, zTop + stepD * steps + 0.35);
@@ -291,15 +305,19 @@ export function buildPark(scene, world) {
     m.castShadow = true; scene.add(m);
     park.colliders.push(world.createCollider(slick(RAPIER.ColliderDesc.cylinder(len / 2, 0.022)
       .setTranslation(m.position.x, m.position.y, m.position.z).setRotation(m.quaternion))));
-    for (const t of [0.06, 0.94]) {
+    const posts = [0.06, 0.94].map((t) => {
       const p = a.clone().lerp(b, t);
-      addMesh(new THREE.BoxGeometry(0.04, p.y, 0.04), M.darkMetal, { x: p.x, y: p.y / 2, z: p.z }, 0, false);
-    }
+      return addMesh(new THREE.BoxGeometry(0.04, p.y, 0.04), M.darkMetal, { x: p.x, y: p.y / 2, z: p.z }, 0, false);
+    });
     park.grindables.push({ kind: 'rail', radius: 0.022, a, b });
+    kit('rail', { a: a.toArray(), b: b.toArray(), r: 0.022, posts: [0.06, 0.94], shape: 'round' }, [m, ...posts]);
   }
   // Bank langs nordmuren (carve)
-  profile([[0, 0], [-3.5, 1.4], [-4.0, 1.4], [-4.0, 0]], 16, { x: -20, y: 0, z: -30.6 }, -Math.PI / 2);
-  copingLine(new THREE.Vector3(-28, 1.4, -34.1), new THREE.Vector3(-12, 1.4, -34.1), 0.02);
+  {
+    const bm = profile([[0, 0], [-3.5, 1.4], [-4.0, 1.4], [-4.0, 0]], 16, { x: -20, y: 0, z: -30.6 }, -Math.PI / 2);
+    const cm = copingLine(new THREE.Vector3(-28, 1.4, -34.1), new THREE.Vector3(-12, 1.4, -34.1), 0.02);
+    kit('profile', { ...bm.userData.profile, plate: true, coping: [[-28, 1.4, -34.1], [-12, 1.4, -34.1], 0.02] }, [bm, cm]);
+  }
 
   // --- Sør: transition ---
   // Flat rail (8 m)
@@ -311,8 +329,9 @@ export function buildPark(scene, world) {
     park.colliders.push(world.createCollider(slick(
       RAPIER.ColliderDesc.cylinder(len / 2, 0.025).setTranslation(cx, 0.32, 9)
         .setRotation({ x: 0, y: 0, z: Math.sin(Math.PI / 4), w: Math.cos(Math.PI / 4) }))));
-    for (const dx of [-len / 2 + 0.4, 0, len / 2 - 0.4]) addMesh(new THREE.BoxGeometry(0.05, 0.32, 0.05), M.rail, { x: cx + dx, y: 0.16, z: 9 }, 0, false);
+    const posts = [-len / 2 + 0.4, 0, len / 2 - 0.4].map((dx) => addMesh(new THREE.BoxGeometry(0.05, 0.32, 0.05), M.rail, { x: cx + dx, y: 0.16, z: 9 }, 0, false));
     park.grindables.push({ kind: 'rail', radius: 0.025, a: rail.a, b: rail.b });
+    kit('rail', { a: rail.a.toArray(), b: rail.b.toArray(), r: 0.025, posts: [0.4 / len, 0.5, 1 - 0.4 / len], shape: 'round' }, [rm, ...posts]);
   }
   // Kicker -> boks (hopp opp på boksen, eller grind kanten)
   // Buet kicker (radius 6 m, slutter på 24° i 0,52 m høyde) – ingen knekk i starten, så den kaster deg opp
@@ -321,7 +340,7 @@ export function buildPark(scene, world) {
     for (let i = 0; i <= 12; i++) { const a = (i / 12) * end; pts.push([-R * Math.sin(a), R - R * Math.cos(a)]); }
     const L = R * Math.sin(end);
     pts.push([-L, 0]);
-    profile(pts, 1.6, { x: 11.6 - L, y: 0, z: 8 }, Math.PI);   // leppe ved x = 11,6
+    kitProfile(profile(pts, 1.6, { x: 11.6 - L, y: 0, z: 8 }, Math.PI), { plate: true, lipPlate: true });   // leppe ved x = 11,6
   }
   grindBox(14.8, 8, 4, 1.6, 0.3, M.concrete, M.paint);   // boks 0,3 m, 1,2 m gap fra kickeren
   // Mini ramp: to vegger (1,4 m) mot hverandre, 6 m flatbunn, åpen i begge ender (kjør inn fra siden)
@@ -331,7 +350,7 @@ export function buildPark(scene, world) {
   {
     const H = 0.9, half = 3, pts = [];
     for (let i = 0; i <= 24; i++) { const x = half - (i / 24) * 2 * half; pts.push([x, H * (1 + Math.cos(Math.PI * x / half)) / 2]); }
-    profile(pts, 6, { x: -12, y: 0, z: 19 }, 0);
+    kitProfile(profile(pts, 6, { x: -12, y: 0, z: 19 }, 0), { plate: true });
   }
   // Bowl i sørvest, åpning mot øst
   buildBowl({ x: -25, z: 26 });
@@ -345,18 +364,20 @@ export function buildPark(scene, world) {
     geo.translate(0, h / 2, 0);
     const pm = addMesh(geo, M.ramp, { x: cx, y: -0.002, z: cz });
     trimeshFrom([[geo, pm.matrixWorld]]);
+    kit('pyramid', { cx, cz, top, h, bl }, [pm]);
   }
   {
     // Flat bar (lav firkant-rail) og en lang malt curb
     const a = new THREE.Vector3(17, 0.3, -21), b = new THREE.Vector3(26, 0.3, -21);
     const bar = addMesh(new THREE.BoxGeometry(b.x - a.x, 0.05, 0.05), M.darkMetal, { x: (a.x + b.x) / 2, y: 0.3, z: -21 }, 0, false);
     park.colliders.push(world.createCollider(slick(RAPIER.ColliderDesc.cuboid((b.x - a.x) / 2, 0.025, 0.025).setTranslation(bar.position.x, 0.3, -21))));
-    for (const x of [a.x + 0.4, (a.x + b.x) / 2, b.x - 0.4]) addMesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), M.darkMetal, { x, y: 0.15, z: -21 }, 0, false);
+    const posts = [a.x + 0.4, (a.x + b.x) / 2, b.x - 0.4].map((x) => addMesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), M.darkMetal, { x, y: 0.15, z: -21 }, 0, false));
     park.grindables.push({ kind: 'rail', radius: 0.025, a, b });
+    kit('rail', { a: a.toArray(), b: b.toArray(), r: 0.025, posts: [0.4 / 9, 0.5, 1 - 0.4 / 9], shape: 'square' }, [bar, ...posts]);
     grindBox(22, -27, 10, 0.35, 0.24, M.concrete, M.paintBlue);
   }
   // Wedge-bank i sørøst-hjørnet (1,6 m) – carve opp mot hjørnet
-  profile([[0, 0], [-3.4, 1.6], [-4.4, 1.6], [-4.4, 0]], 9, { x: 26.5, y: 0, z: 26.5 }, 3 * Math.PI / 4);
+  kitProfile(profile([[0, 0], [-3.4, 1.6], [-4.4, 1.6], [-4.4, 0]], 9, { x: 26.5, y: 0, z: 26.5 }, 3 * Math.PI / 4), { plate: true });
 
   park.spots = {
     spawn: { x: 0, z: 0, yaw: 0 },
@@ -555,4 +576,65 @@ export function buildPark(scene, world) {
   }
 
   return park;
+}
+
+// ---------------------------------------------------------------------------------------
+// Ekte 3D-modeller (laget i Blender av tools/blender/build_kit.py ut fra park.kit).
+// Hver node i glb-filen heter det samme som et kit-element. Når den finnes, skjules
+// den kodegenererte formen og modellen vises i stedet. Kollisjonen er uendret.
+export function applyKit(scene, park, gltf) {
+  const M = makeMaterials();
+  const byName = {};
+  gltf.scene.traverse((o) => { if (o.name) byName[o.name] = o; });
+  const mats = {
+    concrete: M.concrete, ramp: M.ramp, rampSide: M.concrete, coping: M.coping, steel: M.ledgeEdge,
+    rail: M.rail, darkMetal: M.darkMetal, paint: M.paint, paintBlue: M.paintBlue, plate: M.plate,
+  };
+  let used = 0;
+  for (const item of park.kit) {
+    const node = byName[item.id];
+    if (!node) continue;
+    for (const m of item.meshes) m.visible = false;
+    node.updateMatrixWorld(true);
+    node.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = (o.material?.name || 'concrete').replace(/\.\d+$/, '');
+      const textured = ['concrete', 'ramp', 'rampSide'].includes(name);
+      if (textured) {
+        o.geometry = kitUV(o.geometry, o.matrixWorld);
+        o.material = mats[name].clone();
+        o.material.vertexColors = !!o.geometry.attributes.color;
+      } else {
+        o.material = mats[name] || M.darkMetal;
+      }
+      o.castShadow = o.receiveShadow = true;
+    });
+    scene.add(node);
+    used++;
+  }
+  return used;
+}
+
+// Som worldUV, men beholder modellens (myke) normaler og den bakte skyggen (COLOR_0)
+function kitUV(geo, matrix) {
+  const g = geo;
+  const p = g.attributes.position, n = g.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  const v = new THREE.Vector3(), nm = new THREE.Vector3();
+  const nMat = new THREE.Matrix3().getNormalMatrix(matrix);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(matrix);
+    nm.fromBufferAttribute(n, i).applyMatrix3(nMat);
+    const ax = Math.abs(nm.x), ay = Math.abs(nm.y), az = Math.abs(nm.z);
+    const [a, b] = ay >= ax && ay >= az ? [v.x, v.z] : ax >= az ? [v.z, v.y] : [v.x, v.y];
+    uv[i * 2] = a * TEX_SCALE; uv[i * 2 + 1] = b * TEX_SCALE;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const c = g.attributes.color;
+  if (c && c.itemSize === 4) { // RGBA → RGB (three bruker de tre første)
+    const rgb = new Float32Array(c.count * 3);
+    for (let i = 0; i < c.count; i++) { rgb[i * 3] = c.getX(i); rgb[i * 3 + 1] = c.getY(i); rgb[i * 3 + 2] = c.getZ(i); }
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+  }
+  return g;
 }
