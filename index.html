@@ -14,7 +14,23 @@
   </style>
 </head>
 <body>
-  <div id="loading">PHYSICS SKATE · laster fysikk…</div>
+  <div id="loading" role="status">PHYSICS SKATE · laster fysikk…</div>
+  <script>
+    // Stopper oppstarten, skal spilleren få vite hvorfor i stedet for å vente for alltid
+    (function () {
+      function fail() {
+        var el = document.getElementById('loading');
+        if (!el) return;
+        var c = document.createElement('canvas'), ok = false;
+        try { ok = !!c.getContext('webgl2'); } catch (e) { /* ingen 3D */ }
+        el.style.padding = '24px'; el.style.textAlign = 'center';
+        el.textContent = ok ? 'Spillet kunne ikke starte. Last siden på nytt, eller prøv en annen nettleser.'
+          : 'Nettleseren viser ikke 3D-grafikk (WebGL). Slå på maskinvareakselerasjon i innstillingene, oppdater nettleseren, eller prøv en annen.';
+      }
+      addEventListener('error', fail, true);
+      addEventListener('unhandledrejection', fail);
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ def need(cond, msg):
 def lines(sec, prefix):
     return [l for l in sections.get(sec, '').splitlines() if l.startswith(prefix)]
 
-expected = 'phase2 phase3 phase3b fakie manual grind balance quarterpipe park_features touch gamepad mouse_camera ui_shots sound score perf'.split()
+expected = 'phase2 phase3 phase3b fakie manual grind balance quarterpipe park_features touch gamepad mouse_camera ui_shots sound score no_webgl perf'.split()
 for s in expected:
     need(s in sections, f'{s}: testen kjørte ikke')
 for s, body in sections.items():
