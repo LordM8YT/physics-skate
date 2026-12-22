@@ -129,11 +129,11 @@ const online = new Online(store);
 const score = new Score(board, rider, store);
 const restart = () => { rider.reset(); score.clear(); rig.snap(); };
 const play = (run) => { restart(); if (run) { score.startRun(); online.startRun(); } else score.free(); rig.yawOff = 0.35; rig.idle = 99; };
-const ui = new UI({ score, store, online, onPlay: play, onHome: () => { restart(); score.free(); }, onRestart: restart, onSettings: applySettings });
+const ui = new UI({ pad, score, store, online, onPlay: play, onHome: () => { restart(); score.free(); }, onRestart: restart, onSettings: applySettings });
 score.onGoal = (g) => ui.goalToast(g);
 score.onBank = ({ points, names }) => { if (points >= 500) store.add('line', points, names.slice(0, 6).join(', ')); online.submitLine(points, names); };
 score.onRunEnd = (r) => ui.showResult(r, store.add('run', r.points, `Beste linje ${r.bestLine.toLocaleString('nb-NO')}`), online.submitRun(r.points, r.bestLine));
-pad.onStart = () => ui.toggle();
+pad.onStart = () => { if (ui.open === 'start') document.activeElement?.click?.(); else ui.toggle(); };
 pad.onBack = restart;
 pad.onConnect = (name) => ui.showPadToast(name);
 
@@ -216,6 +216,7 @@ function frame(now) {
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   pad.poll();
   ui.padNav(pad);
+  ui.padPanel();
   if (!ui.open) {
     acc += dt;
     let n = 0;

@@ -1,6 +1,7 @@
 // Meny, innstillinger, kontrollhjelp og HUD.
 import '@fontsource-variable/archivo/wdth.css';
 import { GOALS, RUN_TIME, fmt } from './score.js';
+import { Setup, STEPS, isCustom, forgetMap } from './padmap.js';
 import { SETTINGS, saveSettings, resetSettings, DEFAULTS } from './settings.js';
 
 const CSS = `
@@ -49,6 +50,7 @@ const CSS = `
 .keys{display:grid;grid-template-columns:minmax(92px,auto) minmax(0,1fr);margin:0}
 .keys dt,.keys dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
 .keys dt{font-weight:800;padding-right:20px}
+.padbox{border:2px solid var(--tar);padding:12px 14px;margin:0 0 12px}.padbox[hidden],.padbtns [hidden]{display:none}.padbox p{margin:0;font-weight:800;font-size:18px}.padbox .live{font-weight:550;font-size:15px;margin:2px 0 10px;min-height:1.45em}.padbtns{display:flex;flex-wrap:wrap;gap:8px}
 .note{margin:14px 0 0;color:var(--soft);font-size:15px;max-width:60ch}
 /* HUD: stille til noe skjer */
 .hud{position:fixed;inset:0;pointer-events:none;z-index:8;color:#fff}
@@ -172,8 +174,8 @@ const COARSE = matchMedia('(pointer: coarse)');
 const pretty = (r) => ({ ...r, detail: r.detail.replace(/\d{4,}/g, (n) => fmt(+n)) });
 
 export class UI {
-  constructor({ score, store, online, onPlay, onHome, onRestart, onSettings }) {
-    Object.assign(this, { score, store, online, onPlay, onHome, onRestart, onSettings });
+  constructor({ pad, score, store, online, onPlay, onHome, onRestart, onSettings }) {
+    Object.assign(this, { pad, score, store, online, onPlay, onHome, onRestart, onSettings });
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.root = Object.assign(document.createElement('div'), { className: 'ui' });
     document.body.appendChild(this.root);
@@ -224,7 +226,7 @@ export class UI {
     const settings = this.el(`<div class="overlay" id="o-settings"><div class="sheet wide"><h2>Innstillinger</h2><div class="scroll" id="s-rows"></div>
       <div class="actions"><button class="act main" data-a="back">Ferdig</button><button class="act" data-a="defaults">Tilbakestill alt</button></div></div></div>`);
     const controls = this.el(`<div class="overlay" id="o-controls"><div class="sheet wide"><h2>Kontroller</h2><div class="tabs" id="c-tabs"></div>
-      <div class="scroll"><dl class="keys" id="c-keys"></dl>
+      <div class="scroll"><div class="padbox" id="c-pad" hidden><p id="p-status"></p><p class="live" id="p-live"></p><div class="padbtns"><button class="act" id="p-setup">Sett opp knappene</button><button class="act" id="p-reset" hidden>Bruk standardoppsett</button></div></div><dl class="keys" id="c-keys"></dl>
       <p class="note">Grind: ta en ollie med fullt huk, og land med truckene på kanten.</p></div>
       <div class="actions"><button class="act main" data-a="back">Tilbake</button></div></div></div>`);
     this.overlays = { start, pause, settings, controls, goals, board, result };
@@ -248,6 +250,8 @@ export class UI {
       if (!this.global) { this.renderRanks('#r-list', 'run', this.resultRow); return; }
       this.online.rename().then((n) => n !== null && this.renderGlobal('#r-list', 'run'));
     });
+    controls.querySelector('#p-setup').addEventListener('click', () => { if (this.pad.setup) this.stopSetup(); else this.pad.setup = new Setup(); });
+    controls.querySelector('#p-reset').addEventListener('click', () => { forgetMap(this.pad.name); });
     // Bare ett punkt er markert om gangen, også når musa tar over for tastaturet
     this.root.addEventListener('pointermove', (e) => {
       const b = e.pointerType === 'mouse' && e.target.closest('.item');
@@ -303,6 +307,8 @@ export class UI {
       this.renderControls(b.dataset.tab);
       tabs.querySelector('.tab.on').focus({ preventScroll: true });
     }));
+    this.overlays.controls.querySelector('#c-pad').hidden = tab !== 'Håndkontroll';
+    this.stopSetup();
     this.overlays.controls.querySelector('#c-keys').innerHTML =
       CONTROLS[tab].map(([k, d]) => `<dt>${k}</dt><dd>${d}</dd>`).join('');
   }
@@ -387,6 +393,7 @@ export class UI {
   }
   // Ett steg tilbake: undermeny -> menyen den ble åpnet fra, pause -> spillet
   back() {
+    if (this.pad.setup) { this.stopSetup(); return; }
     if (['settings', 'controls', 'goals', 'board'].includes(this.open)) this.show(this.returnTo ?? 'pause');
     else if (this.open === 'pause') this.hide();
     else if (this.open === 'result') { this.onHome(); this.show('start'); }
@@ -407,7 +414,33 @@ export class UI {
     this._ft = setTimeout(() => this.firstHint.classList.remove('on'), 14000);
   }
 
-  focusables() { return this.open ? [...this.overlays[this.open].querySelectorAll('button,input')] : []; }
+  stopSetup() { if (this.pad?.setup) this.pad.setup = null; }
+  // Viser hvilken kontroller som brukes og hva den sender akkurat nå, så feil er lette å finne
+  padPanel() {
+    const box = this.overlays.controls.querySelector('#c-pad');
+    if (this.open !== 'controls' || box.hidden) { this.stopSetup(); return; }
+    const $ = (id) => box.querySelector(id), put = (el, t) => { if (el.textContent !== t) el.textContent = t; }, p = this.pad;
+    if (p.setup) {
+      if (p.setup.poll()) { p.setup = null; this.toast('Kontrolleren er satt opp', 3000); return; }
+      put($('#p-status'), p.setup.text); put($('#p-live'), `Steg ${p.setup.step + 1} av ${STEPS.length}`); put($('#p-setup'), 'Avbryt'); $('#p-reset').hidden = true;
+      return;
+    }
+    put($('#p-setup'), 'Sett opp knappene');
+    $('#p-reset').hidden = !p.connected || !isCustom(p.name);
+    if (!p.connected) {
+      put($('#p-status'), p.count ? 'Fant en ukjent enhet. Trykk en knapp på kontrolleren.' : 'Ingen kontroller funnet. Koble den til, og trykk en knapp på den.');
+      put($('#p-live'), 'Hjelper det ikke: lukk Steam og andre kontrollerprogrammer, og bruk Chrome eller Edge.');
+      return;
+    }
+    const n = p.now, on = [], arrows = (x, y) => (x < -0.4 ? '←' : x > 0.4 ? '→' : '') + (y < -0.4 ? '↑' : y > 0.4 ? '↓' : '');
+    ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', '', '', '↑', '↓', '←', '→'].forEach((t, i) => { if (t && n.buttons[i] > 0.4) on.push(i > 11 ? `D-pad ${t}` : t); });
+    const l = arrows(n.axes[0], n.axes[1]), r = arrows(n.axes[2], n.axes[3]);
+    if (l) on.push(`venstre stikke ${l}`); if (r) on.push(`høyre stikke ${r}`);
+    put($('#p-status'), `Bruker: ${p.name.split('(')[0].trim().slice(0, 40) || 'ukjent kontroller'}`);
+    put($('#p-live'), on.length ? `Du trykker: ${on.join(', ')}` : 'Trykk på knappene for å teste dem. Stemmer det ikke, sett dem opp selv.');
+  }
+
+  focusables() { return this.open ? [...this.overlays[this.open].querySelectorAll('button,input')].filter((e) => e.offsetParent !== null) : []; }
   move(d) {
     const f = this.focusables(), i = f.indexOf(document.activeElement);
     const n = f[i < 0 ? 0 : (i + d + f.length) % f.length];

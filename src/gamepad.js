@@ -1,4 +1,4 @@
-// Håndkontroll (Gamepad API, "standard" mapping: Xbox/PlayStation/Switch Pro i nettleseren).
+// Håndkontroll (Gamepad API). padmap.js velger riktig enhet og oversetter den til standardoppsettet.
 //
 //  Venstre stikke   ← → lene / sving / balanse på rail     ↑ dytt  ↓ brems / balanse i manual
 //  RT / LT          dytt / brems (analogt)
@@ -10,6 +10,7 @@
 //  D-pad            kamera: ← → roter, ↑ ↓ zoom
 //  Start            meny      Select/Back   reset
 import { SETTINGS } from './settings.js';
+import { Picker, read } from './padmap.js';
 
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
@@ -21,6 +22,8 @@ export function createGamepad(flick) {
     onStart: null, onBack: null, onConnect: null,
   };
   const prev = new Array(17).fill(false);
+  const picker = new Picker();
+  let key = null, stickDir = '', stickAt = 0;
   // Høyre stikke
   let centeredAt = performance.now(), wasCentered = true, downHold = false, downAt = 0, lastFire = 0;
 
@@ -29,16 +32,18 @@ export function createGamepad(flick) {
     return Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d);
   };
 
-  addEventListener('gamepadconnected', (e) => { st.connected = true; st.name = e.gamepad.id; st.onConnect?.(e.gamepad.id); });
-  addEventListener('gamepaddisconnected', () => { st.connected = false; });
 
   st.poll = () => {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = [...pads].find((p) => p && p.connected);
-    if (!gp) { st.connected = false; st.steer = st.throttle = 0; st.ollie = false; return; }
-    if (!st.connected) { st.connected = true; st.name = gp.id; st.onConnect?.(gp.id); }
-    const b = (i) => !!gp.buttons[i]?.pressed;
-    const val = (i) => gp.buttons[i]?.value ?? 0;
+    st.menuUp = st.menuDown = st.menuLeft = st.menuRight = st.menuOk = st.menuBack = false;
+    const raw = st.setup ? null : picker.pick();
+    st.count = picker.count ?? 0;
+    if (!raw) { st.connected = false; key = null; st.steer = st.throttle = st.camYaw = st.camZoom = 0; st.ollie = false; prev.fill(false); return; }
+    // Ny eller annen kontroller i bruk
+    if (key !== `${raw.index}|${raw.id}`) { key = `${raw.index}|${raw.id}`; st.connected = true; st.name = raw.id; st.standard = raw.mapping === 'standard'; prev.fill(false); st.onConnect?.(raw.id); }
+    const gp = read(raw);
+    st.now = gp;
+    const b = (i) => gp.buttons[i] > 0.5;
+    const val = (i) => gp.buttons[i];
     const pressed = (i) => b(i) && !prev[i];
 
     // Venstre stikke + avtrekkere
@@ -79,6 +84,10 @@ export function createGamepad(flick) {
     // Menynavigasjon
     st.menuLeft = pressed(BTN.LEFT); st.menuRight = pressed(BTN.RIGHT);
     st.menuUp = pressed(BTN.UP); st.menuDown = pressed(BTN.DOWN); st.menuOk = pressed(BTN.A); st.menuBack = pressed(BTN.B);
+    // Venstre stikke i menyene: ett steg per utslag, gjentar seg når den holdes
+    const dir = Math.abs(ly) > 0.5 ? (ly < 0 ? 'menuUp' : 'menuDown') : Math.abs(lx) > 0.5 ? (lx < 0 ? 'menuLeft' : 'menuRight') : '';
+    if (dir !== stickDir) { stickDir = dir; stickAt = now + 380; if (dir) st[dir] = true; }
+    else if (dir && now > stickAt) { stickAt = now + 130; st[dir] = true; }
     for (let i = 0; i < prev.length; i++) prev[i] = b(i);
   };
   return st;

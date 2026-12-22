@@ -153,6 +153,10 @@ skygger) og Høy på PC. Skyggene følger rytteren, så skyggekartet kan være l
 - Grindbar coping, flere grinds (crooked, smith, feeble) fra kontaktgeometri.
 - Replay/opptak for deling, poengsystem og utfordringer.
 
+## Håndkontroller
+
+`src/padmap.js` velger kontrolleren som faktisk brukes (ikke bare den første i lista) og oversetter den til standardoppsettet. Kjente PlayStation- og Xbox-varianter virker rett ut av boksen. Andre settes opp steg for steg under **Kontroller → Håndkontroll**, der man også ser hva kontrolleren sender.
+
 ## Poeng, runder og oppdrag
 
 `src/score.js` leser den målte rotasjonen, lufttiden og grind-/manualtiden, og påvirker aldri fysikken.
